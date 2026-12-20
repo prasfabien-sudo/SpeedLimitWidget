@@ -1,0 +1,48 @@
+name: Tuiles OSM
+
+on:
+  schedule:
+    - cron: '17 3 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Installer osmium-tool
+        run: sudo apt-get update && sudo apt-get install -y osmium-tool
+
+      - name: Telecharger l extrait OSM France
+        run: curl -fL --retry 3 -o "$RUNNER_TEMP/france.osm.pbf" https://download.geofabrik.de/europe/france-latest.osm.pbf
+
+      - name: Extraire les routes limitees
+        run: |
+          osmium tags-filter -R "$RUNNER_TEMP/france.osm.pbf" w/maxspeed w/highway=living_street -o "$RUNNER_TEMP/roads.osm.pbf"
+          osmium export "$RUNNER_TEMP/roads.osm.pbf" --geometry-types=linestring -f geojsonseq -o "$RUNNER_TEMP/roads.geojsonseq"
+
+      - name: Construire l archive de tuiles
+        run: node pipeline/build-tiles.mjs --input "$RUNNER_TEMP/roads.geojsonseq" --out dist/speedlimit-tiles.zip
+
+      - name: Publier la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="data-$(date -u +%Y-%m)"
+          title="Tuiles OSM $(date -u +%Y-%m)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/speedlimit-tiles.zip --clobber
+          else
+            gh release create "$tag" dist/speedlimit-tiles.zip --title "$title" --notes "Tuiles OSM locales (limites de vitesse). Donnees : (c) les contributeurs d OpenStreetMap (ODbL)."
+          fi

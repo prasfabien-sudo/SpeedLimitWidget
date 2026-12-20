@@ -11,7 +11,7 @@ data class RuntimeState(
     val lastUpdateMs: Long = 0L
 )
 
-/** Preferences partagees : reglages utilisateur et instantane de l'etat courant. */
+/** Preferences partagees : reglages utilisateur et instantane de l etat courant. */
 class Prefs(context: Context) {
 
     private val prefs = context.applicationContext
@@ -25,6 +25,11 @@ class Prefs(context: Context) {
         get() = prefs.getInt(KEY_REMINDER, DEFAULT_REMINDER)
         set(value) = prefs.edit().putInt(KEY_REMINDER, value).apply()
 
+    /** Interroge les tuiles de limite meme a l arret (sous 5 km/h). */
+    var lookupLimitWhileStopped: Boolean
+        get() = prefs.getBoolean(KEY_LOOKUP_WHILE_STOPPED, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOOKUP_WHILE_STOPPED, value).apply()
+
     var bubbleEnabled: Boolean
         get() = prefs.getBoolean(KEY_BUBBLE_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_BUBBLE_ENABLED, value).apply()
@@ -37,15 +42,55 @@ class Prefs(context: Context) {
         get() = prefs.getInt(KEY_BUBBLE_Y, NO_BUBBLE_POSITION)
         set(value) = prefs.edit().putInt(KEY_BUBBLE_Y, value).apply()
 
-    fun widgetLayout(appWidgetId: Int): String =
-        prefs.getString(widgetLayoutKey(appWidgetId), LAYOUT_COMPACT) ?: LAYOUT_COMPACT
+    var autoTileUpdate: Boolean
+        get() = prefs.getBoolean(KEY_TILE_AUTO_UPDATE, true)
+        set(value) = prefs.edit().putBoolean(KEY_TILE_AUTO_UPDATE, value).apply()
 
-    fun setWidgetLayout(appWidgetId: Int, layout: String) {
-        prefs.edit().putString(widgetLayoutKey(appWidgetId), layout).apply()
-    }
+    var tileUpdateWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_TILE_WIFI_ONLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_TILE_WIFI_ONLY, value).apply()
 
-    fun removeWidget(appWidgetId: Int) {
-        prefs.edit().remove(widgetLayoutKey(appWidgetId)).apply()
+    /** Surcharge des serveurs Overpass (tests) ; vide = liste par defaut. */
+    var overpassEndpoints: String
+        get() = prefs.getString(KEY_OVERPASS_ENDPOINTS, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OVERPASS_ENDPOINTS, value).apply()
+
+    var tilesLastAttemptMs: Long
+        get() = prefs.getLong(KEY_TILE_LAST_ATTEMPT, 0L)
+        set(value) = prefs.edit().putLong(KEY_TILE_LAST_ATTEMPT, value).apply()
+
+    var tilesLastSuccessMs: Long
+        get() = prefs.getLong(KEY_TILE_LAST_SUCCESS, 0L)
+        set(value) = prefs.edit().putLong(KEY_TILE_LAST_SUCCESS, value).apply()
+
+    var tilesLastMessage: String
+        get() = prefs.getString(KEY_TILE_LAST_MESSAGE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_TILE_LAST_MESSAGE, value).apply()
+
+    var tilesLastError: String
+        get() = prefs.getString(KEY_TILE_LAST_ERROR, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_TILE_LAST_ERROR, value).apply()
+
+    var tilesLastFailureMs: Long
+        get() = prefs.getLong(KEY_TILE_LAST_FAILURE, 0L)
+        set(value) = prefs.edit().putLong(KEY_TILE_LAST_FAILURE, value).apply()
+
+    var lastLat: Double
+        get() = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_LAST_LAT, NO_POSITION_BITS))
+        set(value) = prefs.edit().putLong(KEY_LAST_LAT, java.lang.Double.doubleToRawLongBits(value)).apply()
+
+    var lastLon: Double
+        get() = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_LAST_LON, NO_POSITION_BITS))
+        set(value) = prefs.edit().putLong(KEY_LAST_LON, java.lang.Double.doubleToRawLongBits(value)).apply()
+
+    fun hasLastPosition(): Boolean = !lastLat.isNaN() && !lastLon.isNaN()
+
+    /** Memorise la derniere position connue (releve GPS) pour les mises a jour manuelles. */
+    fun saveLastPosition(lat: Double, lon: Double) {
+        prefs.edit()
+            .putLong(KEY_LAST_LAT, java.lang.Double.doubleToRawLongBits(lat))
+            .putLong(KEY_LAST_LON, java.lang.Double.doubleToRawLongBits(lon))
+            .apply()
     }
 
     fun saveState(
@@ -80,28 +125,35 @@ class Prefs(context: Context) {
         )
     }
 
-    private fun widgetLayoutKey(appWidgetId: Int) = "$KEY_WIDGET_LAYOUT_PREFIX$appWidgetId"
-
     companion object {
         const val FILE_NAME = "speed_limit_widget"
         const val DEFAULT_TOLERANCE = 0
         const val DEFAULT_REMINDER = 15
-        const val LAYOUT_COMPACT = "compact"
-        const val LAYOUT_DETAILED = "detailed"
         const val NO_BUBBLE_POSITION = Int.MIN_VALUE
 
         private const val KEY_TOLERANCE = "tolerance_kmh"
         private const val KEY_REMINDER = "reminder_interval_sec"
+        private const val KEY_LOOKUP_WHILE_STOPPED = "lookup_while_stopped"
         private const val KEY_BUBBLE_ENABLED = "bubble_enabled"
         private const val KEY_BUBBLE_X = "bubble_x"
         private const val KEY_BUBBLE_Y = "bubble_y"
-        private const val KEY_WIDGET_LAYOUT_PREFIX = "widget_layout_"
         private const val KEY_MONITORING = "runtime_monitoring"
         private const val KEY_STATE = "runtime_state"
         private const val KEY_SPEED = "runtime_speed_kmh"
         private const val KEY_LIMIT = "runtime_limit_kmh"
         private const val KEY_OVERSPEED = "runtime_overspeed_kmh"
         private const val KEY_LAST_UPDATE = "runtime_last_update_ms"
+        private const val KEY_TILE_AUTO_UPDATE = "tile_auto_update"
+        private const val KEY_TILE_WIFI_ONLY = "tile_wifi_only"
+        private const val KEY_OVERPASS_ENDPOINTS = "overpass_endpoints"
+        private const val KEY_TILE_LAST_ATTEMPT = "tile_last_attempt_ms"
+        private const val KEY_TILE_LAST_SUCCESS = "tile_last_success_ms"
+        private const val KEY_TILE_LAST_MESSAGE = "tile_last_message"
+        private const val KEY_TILE_LAST_ERROR = "tile_last_error"
+        private const val KEY_TILE_LAST_FAILURE = "tile_last_failure_ms"
+        private const val KEY_LAST_LAT = "last_lat"
+        private const val KEY_LAST_LON = "last_lon"
+        private val NO_POSITION_BITS = java.lang.Double.doubleToRawLongBits(Double.NaN)
         private const val NO_LIMIT = -1
     }
 }

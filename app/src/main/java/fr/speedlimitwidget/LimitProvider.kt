@@ -31,8 +31,13 @@ class TileLimitProvider(
     private data class SegmentMatch(val distance: Double, val limit: Int)
 
     private val cache = HashMap<String, List<Road>>()
+    private var cacheGeneration = generation
 
     override fun limitFor(lat: Double, lon: Double, bearingDeg: Double?): Int? {
+        if (cacheGeneration != generation) {
+            cache.clear()
+            cacheGeneration = generation
+        }
         if (!tilesDir.isDirectory) return null
         val tileX = floor(lon / TILE_SIZE_DEG).toInt()
         val tileY = floor(lat / TILE_SIZE_DEG).toInt()
@@ -136,5 +141,13 @@ class TileLimitProvider(
     companion object {
         const val TILE_SIZE_DEG = 0.05
         private const val MAX_CACHED_TILES = 64
+
+        @Volatile
+        private var generation = 0L
+
+        /** Vide le cache de toutes les instances apres une installation ou un retrait de tuiles. */
+        fun invalidateCache() {
+            generation++
+        }
     }
 }

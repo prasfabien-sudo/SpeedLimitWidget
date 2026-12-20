@@ -1,8 +1,6 @@
 package fr.speedlimitwidget
 
 import android.Manifest
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,7 +20,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.materialswitch.MaterialSwitch
-import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : AppCompatActivity() {
 
@@ -44,9 +43,18 @@ class MainActivity : AppCompatActivity() {
     private var updatingBubbleSwitch = false
     private var pendingBubbleEnable = false
     private var openOsmAndAfterOverlay = false
-    private lateinit var widgetText: TextView
-    private lateinit var configureWidgetButton: Button
     private lateinit var diagnosticText: TextView
+    private lateinit var tilesStatusText: TextView
+    private lateinit var removeTilesButton: Button
+    private lateinit var updateTilesButton: Button
+    private lateinit var tilesUpdateProgress: View
+    private lateinit var tilesUpdateProgressText: TextView
+    private lateinit var tilesAutoSwitch: MaterialSwitch
+    private lateinit var tilesWifiOnlySwitch: MaterialSwitch
+    private lateinit var tilesStoppedLookupSwitch: MaterialSwitch
+    private var updatingTileSwitches = false
+    private var areasCache: List<TileArea> = emptyList()
+    private var areasCacheStamp = -1L
 
     private val handler = Handler(Looper.getMainLooper())
     private val refreshRunnable = object : Runnable {
@@ -93,7 +101,14 @@ class MainActivity : AppCompatActivity() {
         grantLocationButton.setOnClickListener { ensureStartPermissions() }
         grantBackgroundButton.setOnClickListener { requestBackgroundLocation() }
         bubbleSwitch.setOnCheckedChangeListener { _, checked -> onBubbleToggled(checked) }
-        configureWidgetButton.setOnClickListener { onConfigureWidgetClicked() }
+        removeTilesButton.setOnClickListener { onRemoveTilesClicked() }
+        updateTilesButton.setOnClickListener { onUpdateTilesClicked() }
+        tilesAutoSwitch.setOnCheckedChangeListener { _, checked -> onTileAutoToggled(checked) }
+        tilesWifiOnlySwitch.setOnCheckedChangeListener { _, checked -> onTileWifiOnlyToggled(checked) }
+        tilesStoppedLookupSwitch.setOnCheckedChangeListener { _, checked -> onTileStoppedLookupToggled(checked) }
+        if (prefs.autoTileUpdate) {
+            TileUpdateScheduler.schedule(this)
+        }
 
         findViewById<TextView>(R.id.versionText).text = getString(
             R.string.version_format,
@@ -131,9 +146,15 @@ class MainActivity : AppCompatActivity() {
         bubbleSwitch = findViewById(R.id.bubbleSwitch)
         bubbleText = findViewById(R.id.bubbleText)
         bubbleTextDefaultColor = bubbleText.currentTextColor
-        widgetText = findViewById(R.id.widgetText)
-        configureWidgetButton = findViewById(R.id.configureWidgetButton)
         diagnosticText = findViewById(R.id.diagnosticText)
+        tilesStatusText = findViewById(R.id.tilesStatusText)
+        removeTilesButton = findViewById(R.id.removeTilesButton)
+        updateTilesButton = findViewById(R.id.updateTilesButton)
+        tilesUpdateProgress = findViewById(R.id.tilesUpdateProgress)
+        tilesUpdateProgressText = findViewById(R.id.tilesUpdateProgressText)
+        tilesAutoSwitch = findViewById(R.id.tilesAutoSwitch)
+        tilesWifiOnlySwitch = findViewById(R.id.tilesWifiOnlySwitch)
+        tilesStoppedLookupSwitch = findViewById(R.id.tilesStoppedLookupSwitch)
     }
 
     private fun setupSpinners() {
@@ -301,7 +322,7 @@ class MainActivity : AppCompatActivity() {
 
         refreshPermissions()
         refreshBubbleSection()
-        refreshWidgetSection()
+        refreshTilesSection()
         refreshDiagnostic(runtime)
         refreshOsmAndAction()
     }
@@ -328,7 +349,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        val tileCount = countLocalTiles()
+        val tileCount = TileStore.countTiles(this)
         lines.add(
             if (tileCount == 0) {
                 getString(R.string.diag_tiles_none)
@@ -358,12 +379,119 @@ class MainActivity : AppCompatActivity() {
         diagnosticText.text = lines.joinToString("\n")
     }
 
-    private fun countLocalTiles(): Int {
-        val dir = File(filesDir, "tiles")
-        val files = dir.listFiles { file ->
-            file.isFile && file.name.startsWith("tile_") && file.name.endsWith(".json")
+    private fun onRemoveTilesClicked() {
+        if (TileUpdateRunner.isRunning() || TileStore.countTiles(this) == 0) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.tiles_remove_confirm_title)
+            .setMessage(R.string.tiles_remove_confirm_message)
+            .setPositiveButton(R.string.tiles_remove_confirm_action) { _, _ ->
+                TileStore.clear(this)
+                prefs.tilesLastMessage = getString(R.string.tiles_remove_done)
+                prefs.tilesLastError = ""
+                refreshState()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun onUpdateTilesClicked() {
+        if (TileUpdateRunner.isRunning()) return
+        if (prefs.hasLastPosition()) {
+            TileUpdateService.start(this, prefs.lastLat, prefs.lastLon, force = true)
+        } else {
+            TileUpdateService.start(this, force = true)
         }
-        return files?.size ?: 0
+    }
+
+    private fun onTileAutoToggled(checked: Boolean) {
+        if (updatingTileSwitches) return
+        prefs.autoTileUpdate = checked
+        if (checked) TileUpdateScheduler.schedule(this) else TileUpdateScheduler.cancel(this)
+        refreshState()
+    }
+
+    private fun onTileWifiOnlyToggled(checked: Boolean) {
+        if (updatingTileSwitches) return
+        prefs.tileUpdateWifiOnly = checked
+        refreshState()
+    }
+
+    private fun onTileStoppedLookupToggled(checked: Boolean) {
+        if (updatingTileSwitches) return
+        prefs.lookupLimitWhileStopped = checked
+        refreshState()
+    }
+
+    /** Affiche l etat des tuiles installees, la couverture de la zone et les actions disponibles. */
+    private fun refreshTilesSection() {
+        val count = TileStore.countTiles(this)
+        val lines = ArrayList<String>()
+        lines.add(
+            if (count == 0) {
+                getString(R.string.tiles_status_none)
+            } else {
+                getString(R.string.tiles_status_count_format, count)
+            }
+        )
+        if (prefs.hasLastPosition()) {
+            val covered = TileAreas.isDiskCovered(
+                loadAreas(),
+                prefs.lastLat,
+                prefs.lastLon,
+                TileAreas.TRIGGER_MARGIN_KM
+            )
+            lines.add(
+                getString(
+                    if (covered) R.string.tiles_status_coverage_yes else R.string.tiles_status_coverage_no
+                )
+            )
+        } else {
+            lines.add(getString(R.string.tiles_status_coverage_unknown))
+        }
+        val lastSuccess = prefs.tilesLastSuccessMs
+        lines.add(
+            if (lastSuccess > 0L) {
+                val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastSuccess))
+                getString(R.string.tiles_last_update_format, time)
+            } else {
+                getString(R.string.tiles_last_update_never)
+            }
+        )
+        val lastMessage = prefs.tilesLastMessage
+        if (lastMessage.isNotBlank()) lines.add(lastMessage)
+        val lastError = prefs.tilesLastError
+        if (lastError.isNotBlank()) lines.add(getString(R.string.tiles_last_error_format, lastError))
+        lines.add(getString(R.string.tiles_attribution))
+        tilesStatusText.text = lines.joinToString("\n")
+
+        val running = TileUpdateRunner.isRunning()
+        removeTilesButton.isEnabled = !running && count > 0
+        updateTilesButton.isEnabled = !running
+        if (running) {
+            updateTilesButton.visibility = View.INVISIBLE
+            tilesUpdateProgress.visibility = View.VISIBLE
+            val progressText = TileUpdateRunner.currentProgress()
+            tilesUpdateProgressText.text = progressText.ifBlank { getString(R.string.tiles_update_running) }
+        } else {
+            updateTilesButton.visibility = View.VISIBLE
+            tilesUpdateProgress.visibility = View.GONE
+        }
+        updatingTileSwitches = true
+        tilesAutoSwitch.isChecked = prefs.autoTileUpdate
+        tilesWifiOnlySwitch.isChecked = prefs.tileUpdateWifiOnly
+        tilesWifiOnlySwitch.isEnabled = prefs.autoTileUpdate
+        tilesStoppedLookupSwitch.isChecked = prefs.lookupLimitWhileStopped
+        updatingTileSwitches = false
+    }
+
+    private fun loadAreas(): List<TileArea> {
+        val file = TileAreas.file(filesDir)
+        val stamp = file.lastModified()
+        if (stamp != areasCacheStamp) {
+            areasCache = TileAreas.load(file)
+            areasCacheStamp = stamp
+        }
+        return areasCache
     }
 
     private fun isOsmAndInstalled(): Boolean = OSMAND_PACKAGES.any { isPackageInstalled(it) }
@@ -469,42 +597,6 @@ class MainActivity : AppCompatActivity() {
         }
         val colorRes = if (fine && background) R.color.state_ok else R.color.state_unknown
         permissionsText.setTextColor(ContextCompat.getColor(this, colorRes))
-    }
-
-    private fun widgetIds(): IntArray =
-        AppWidgetManager.getInstance(this)
-            .getAppWidgetIds(ComponentName(this, SpeedWidgetProvider::class.java))
-
-    private fun refreshWidgetSection() {
-        val hasWidgets = widgetIds().isNotEmpty()
-        widgetText.visibility = if (hasWidgets) View.GONE else View.VISIBLE
-        configureWidgetButton.isEnabled = hasWidgets
-    }
-
-    private fun onConfigureWidgetClicked() {
-        val ids = widgetIds()
-        if (ids.isEmpty()) {
-            refreshWidgetSection()
-            return
-        }
-        if (ids.size == 1) {
-            openWidgetConfig(ids[0])
-            return
-        }
-        val labels = ids.mapIndexed { index, _ ->
-            getString(R.string.widget_entry_format, index + 1)
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.widget_config_title)
-            .setItems(labels) { _, which -> openWidgetConfig(ids[which]) }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun openWidgetConfig(appWidgetId: Int) {
-        val intent = Intent(this, WidgetConfigActivity::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        startActivity(intent)
     }
 
     companion object {

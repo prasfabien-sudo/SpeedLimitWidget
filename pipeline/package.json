@@ -1,0 +1,11 @@
+{
+  "name": "speedlimitwidget-tiles",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Construction des tuiles OSM locales pour SpeedLimitWidget",
+  "scripts": {
+    "build": "node build-tiles.mjs",
+    "test": "node --test test/"
+  }
+}

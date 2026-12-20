@@ -21,3 +21,7 @@ deployer-deploy.log
 # Système
 .DS_Store
 Thumbs.db
+
+# Sorties du pipeline de tuiles
+dist/
+pipeline/node_modules/

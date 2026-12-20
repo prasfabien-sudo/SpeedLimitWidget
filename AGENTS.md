@@ -23,4 +23,4 @@
 - Kotlin natif, XML Views et Material, sans bibliothèque d'icônes ni framework web.
 - Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.0, Kotlin 2.2.21, compileSdk/targetSdk 36, minSdk 26.
 - Ne pas modifier ces versions sans raison explicite : elles sont alignées sur l'environnement Android validé de la machine.
-- Les données de limitation de vitesse proviennent d'OpenStreetMap (ODbL) et doivent fonctionner hors-ligne ; ne pas appeler les services publics OSM (tuiles, Nominatim, Overpass) à l'exécution.
+- Les données de limitation de vitesse proviennent d'OpenStreetMap (ODbL) et restent utilisables hors-ligne une fois téléchargées. Les appels Overpass à l'exécution sont autorisés uniquement pour télécharger les tuiles de la zone autour de la position (rayon 10 km, rechargement à 2 km de la limite, miroirs avec temporisation) ; ne pas appeler les services de tuiles ni Nominatim. L'attribution ODbL reste affichée dans l'interface.

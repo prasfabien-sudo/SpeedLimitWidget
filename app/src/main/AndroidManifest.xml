@@ -5,9 +5,12 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
         <package android:name="net.osmand.plus" />
@@ -34,31 +37,15 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <activity
-            android:name=".WidgetConfigActivity"
-            android:exported="true"
-            android:label="@string/widget_config_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
         <service
             android:name=".SpeedMonitorService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <service
+            android:name=".TileUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
-        <receiver
-            android:name=".SpeedWidgetProvider"
-            android:exported="true"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/speed_widget_info" />
-        </receiver>
 
     </application>
 

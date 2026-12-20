@@ -28,7 +28,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import java.io.File
+import java.util.concurrent.Executors
 
 /** Service de premier plan : GPS continu, controle de limite, alertes et mise a jour du widget. */
 class SpeedMonitorService : Service(), LocationListener {
@@ -43,6 +43,12 @@ class SpeedMonitorService : Service(), LocationListener {
     private var stoppedSinceMs: Long? = null
     private var lastFixElapsedMs = 0L
     private var bubble: BubbleOverlay? = null
+    private val zoneExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var zoneCheckRunning = false
+    private var lastZoneCheckElapsedMs = 0L
+    private var lastZoneCheckLat = Double.NaN
+    private var lastZoneCheckLon = Double.NaN
     private val handler = Handler(Looper.getMainLooper())
 
     /** Surveille l'arrivee des releves GPS et remet l'etat en attente s'ils s'arretent. */
@@ -57,7 +63,7 @@ class SpeedMonitorService : Service(), LocationListener {
         super.onCreate()
         prefs = Prefs(this)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        limitProvider = TileLimitProvider(File(filesDir, "tiles"))
+        limitProvider = TileLimitProvider(TileStore.tilesDir(this))
         bubble = BubbleOverlay(this)
         createNotificationChannel()
     }
@@ -109,7 +115,6 @@ class SpeedMonitorService : Service(), LocationListener {
         currentIntervalMs = 0L
         lastFixElapsedMs = 0L
         prefs.saveState(true, AlertState.STOPPED, 0, null, 0, 0L)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.refresh()
         requestUpdates(MOVING_INTERVAL_MS)
         handler.removeCallbacks(watchdogRunnable)
@@ -141,7 +146,6 @@ class SpeedMonitorService : Service(), LocationListener {
         policy.reset()
         lastFixElapsedMs = 0L
         prefs.saveState(false, AlertState.STOPPED, 0, null, 0, 0L)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.hide()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -153,8 +157,9 @@ class SpeedMonitorService : Service(), LocationListener {
         lastFixElapsedMs = nowMs
         val speedKmh = speedFrom(location, previous)
         val bearing = if (location.hasBearing()) location.bearing.toDouble() else null
-        val limitKmh = if (speedKmh != null && speedKmh >= STOP_SPEED_KMH) {
-            limitProvider.limitFor(location.latitude, location.longitude, bearing)
+        val moving = speedKmh != null && speedKmh >= STOP_SPEED_KMH
+        val limitKmh = if (moving || prefs.lookupLimitWhileStopped) {
+            limitProvider.limitFor(location.latitude, location.longitude, if (moving) bearing else null)
         } else {
             null
         }
@@ -175,8 +180,9 @@ class SpeedMonitorService : Service(), LocationListener {
             decision.overspeedKmh,
             System.currentTimeMillis()
         )
+        prefs.saveLastPosition(location.latitude, location.longitude)
+        maybeUpdateZone(location.latitude, location.longitude)
         updateNotification(decision)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.update()
         Log.d(TAG, "Releve : vitesse=${decision.speedKmh} km/h, limite=${decision.limitKmh}, etat=${decision.state}")
         if (decision.alertNow || decision.reminderNow) {
@@ -197,7 +203,6 @@ class SpeedMonitorService : Service(), LocationListener {
         policy.reset()
         prefs.saveState(true, AlertState.STOPPED, 0, null, 0, 0L)
         updateNotification(null)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.update()
         Log.d(TAG, "Aucun releve GPS depuis $elapsed ms : etat remis en attente")
     }
@@ -212,17 +217,16 @@ class SpeedMonitorService : Service(), LocationListener {
         lastFixElapsedMs = 0L
         prefs.saveState(true, AlertState.STOPPED, 0, null, 0, 0L)
         updateNotification(null)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.update()
         Log.d(TAG, "Fournisseur GPS desactive : etat remis en attente")
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(watchdogRunnable)
+        zoneExecutor.shutdownNow()
         policy.reset()
         lastFixElapsedMs = 0L
         prefs.saveState(false, AlertState.STOPPED, 0, null, 0, 0L)
-        SpeedWidgetProvider.updateAllWidgets(this)
         bubble?.hide()
         bubble = null
         toneGenerator?.release()
@@ -230,6 +234,46 @@ class SpeedMonitorService : Service(), LocationListener {
         super.onDestroy()
     }
 
+    /** Declenche le telechargement d une zone quand la position approche de la limite couverte. */
+    private fun maybeUpdateZone(lat: Double, lon: Double) {
+        if (!prefs.autoTileUpdate || zoneCheckRunning) return
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val moved = if (lastZoneCheckLat.isNaN()) {
+            Double.MAX_VALUE
+        } else {
+            distanceMeters(lastZoneCheckLat, lastZoneCheckLon, lat, lon)
+        }
+        if (nowElapsed - lastZoneCheckElapsedMs < ZONE_CHECK_INTERVAL_MS && moved < ZONE_CHECK_DISTANCE_M) return
+        lastZoneCheckElapsedMs = nowElapsed
+        lastZoneCheckLat = lat
+        lastZoneCheckLon = lon
+        zoneCheckRunning = true
+        zoneExecutor.execute {
+            try {
+                val areas = TileAreas.load(TileAreas.file(filesDir))
+                val nowMs = System.currentTimeMillis()
+                val covered = TileAreas.isDiskCovered(areas, lat, lon, TileAreas.TRIGGER_MARGIN_KM)
+                val fresh = !TileAreas.isStaleAt(areas, lat, lon, nowMs)
+                if (covered && fresh) return@execute
+                val outcome = TileUpdateRunner.run(applicationContext, lat, lon, false) { }
+                Log.d(TAG, "Verification de zone : ${outcome.status} ${outcome.message}")
+            } catch (_: Throwable) {
+                // Echec ignore : nouvel essai au prochain releve.
+            } finally {
+                zoneCheckRunning = false
+            }
+        }
+    }
+
+    private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val earthRadiusM = 6_371_000.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2)
+        return 2 * earthRadiusM * Math.asin(Math.min(1.0, Math.sqrt(a)))
+    }
     private fun speedFrom(location: Location, previous: Location?): Double? {
         if (location.hasSpeed()) return location.speed * 3.6
         if (previous == null) return null
@@ -380,6 +424,8 @@ class SpeedMonitorService : Service(), LocationListener {
         private const val STOPPED_DELAY_MS = 30_000L
         private const val STOP_SPEED_KMH = 5.0
         private const val MAX_SPEED_DERIVATION_SEC = 10.0
+        private const val ZONE_CHECK_INTERVAL_MS = 30_000L
+        private const val ZONE_CHECK_DISTANCE_M = 500.0
         private const val BEEP_DURATION_MS = 400
         private const val BEEP_VOLUME = 90
         private val VIBRATION_PATTERN_MS = longArrayOf(0L, 400L, 200L, 400L)
@@ -401,7 +447,6 @@ class SpeedMonitorService : Service(), LocationListener {
         fun stop(context: Context) {
             context.stopService(Intent(context, SpeedMonitorService::class.java))
             Prefs(context).saveState(false, AlertState.STOPPED, 0, null, 0, 0L)
-            SpeedWidgetProvider.updateAllWidgets(context)
         }
 
         /** Met a jour l'affichage de la bulle flottante quand le suivi est deja actif. */

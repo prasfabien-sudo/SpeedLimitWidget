@@ -236,9 +236,9 @@ class BubbleOverlay(private val context: Context) {
         val stateText = stateView ?: return
         val detailText = detailView ?: return
         val nowMs = System.currentTimeMillis()
-        val label = SpeedWidgetProvider.stateLabel(context, runtime, nowMs)
-        val detail = SpeedWidgetProvider.detailLabel(context, runtime, nowMs)
-        val backgroundRes = SpeedWidgetProvider.backgroundFor(runtime, nowMs)
+        val label = stateLabel(context, runtime, nowMs)
+        val detail = detailLabel(context, runtime, nowMs)
+        val backgroundRes = backgroundFor(runtime, nowMs)
         var resized = false
         if (label != lastLabel) {
             stateText.text = label
@@ -309,6 +309,45 @@ class BubbleOverlay(private val context: Context) {
         (value * context.resources.displayMetrics.density).roundToInt()
 
     companion object {
+        internal fun backgroundFor(runtime: RuntimeState, nowMs: Long = System.currentTimeMillis()): Int =
+            when (RuntimePresentation.displayState(runtime, nowMs)) {
+                DisplayState.NOT_MONITORING,
+                DisplayState.WAITING_GPS,
+                DisplayState.STOPPED -> R.drawable.bubble_bg_stopped
+                DisplayState.OVERSPEED -> R.drawable.bubble_bg_overspeed
+                DisplayState.UNKNOWN_LIMIT -> R.drawable.bubble_bg_unknown
+                DisplayState.OK -> R.drawable.bubble_bg_ok
+            }
+
+        internal fun stateLabel(
+            context: Context,
+            runtime: RuntimeState,
+            nowMs: Long = System.currentTimeMillis()
+        ): String = when (RuntimePresentation.displayState(runtime, nowMs)) {
+            DisplayState.NOT_MONITORING -> context.getString(R.string.state_not_monitoring)
+            DisplayState.WAITING_GPS -> context.getString(R.string.state_waiting_gps)
+            DisplayState.OVERSPEED -> context.getString(R.string.state_overspeed, runtime.overspeedKmh)
+            DisplayState.UNKNOWN_LIMIT -> context.getString(R.string.state_unknown_limit)
+            DisplayState.STOPPED -> context.getString(R.string.state_stopped)
+            DisplayState.OK -> context.getString(R.string.state_ok)
+        }
+
+        /** Ligne detail de la bulle (vitesse et limite), ou null si aucun releve exploitable. */
+        internal fun detailLabel(
+            context: Context,
+            runtime: RuntimeState,
+            nowMs: Long = System.currentTimeMillis()
+        ): String? = when (val detail = RuntimePresentation.detail(runtime, nowMs)) {
+            null -> null
+            is SpeedDetail.SpeedOnly ->
+                context.getString(R.string.bubble_detail_speed_format, detail.speedKmh)
+            is SpeedDetail.SpeedAndLimit -> context.getString(
+                R.string.bubble_detail_speed_limit_format,
+                detail.speedKmh,
+                detail.limitKmh
+            )
+        }
+
         private const val TAG = "SpeedBubble"
         private const val DEFAULT_RIGHT_INSET_DP = 96
         private const val DEFAULT_Y_RATIO = 0.25f
