@@ -12,6 +12,8 @@ Options :
   -Launch     ouvre l'application apres installation
   -Clean      lance gradlew clean avant la compilation
   -Target     Demander (defaut) | Mobile | Emulateur
+  -Serial     numero de serie ADB a utiliser (prioritaire sur -Target),
+              par exemple 192.168.1.22:44671 pour un mobile en Wi-Fi
   -SdkPath    chemin du SDK Android
               (defaut : %LOCALAPPDATA%\DobsonAndroidTools\Android\Sdk)
   -ApkPath    chemin d'un APK a installer
@@ -23,6 +25,7 @@ La compilation est journalisee dans deployer-build.log.
   .\deployer.ps1
   .\deployer.ps1 -Build
   .\deployer.ps1 -Deploy -Target Emulateur
+  .\deployer.ps1 -Deploy -Serial 192.168.1.22:44671 -Launch
   .\deployer.ps1 -Launch
   .\deployer.ps1 -Clean -Launch
   .\deployer.ps1 -Diagnose
@@ -36,6 +39,7 @@ param(
     [switch]$Launch,
     [switch]$Clean,
     [string]$Target = 'Demander',
+    [string]$Serial,
     [switch]$Diagnose
 )
 
@@ -178,7 +182,11 @@ try {
         }
 
         $adb = Resolve-Adb
-        $serial = Select-DeviceSerial -Adb $adb -RequestedTarget $Target
+        if ($Serial) {
+            $serial = $Serial
+        } else {
+            $serial = Select-DeviceSerial -Adb $adb -RequestedTarget $Target
+        }
         Write-Host "Installation sur $serial..."
         $installOutput = & $adb -s $serial install -r $apk 2>&1
         $installExitCode = $LASTEXITCODE
