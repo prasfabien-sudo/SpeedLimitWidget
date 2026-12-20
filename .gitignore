@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+
+# Android Studio / IDE
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Configuration locale (chemin du SDK)
+local.properties
+
+# Journaux des scripts
+deployer-build.log
+deployer-deploy.log
+
+# Système
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpeedLimitWidget</string>
+    <string name="home_subtitle">Alerte en cas d\'excès de vitesse par rapport à la limite légale</string>
+    <string name="status_stopped">Suivi arrêté</string>
+    <string name="version_format">Version %1$s (build %2$d)</string>
+</resources>
