@@ -9,19 +9,28 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 
 - **M1 (terminé)** : espace du dépôt, scaffold Gradle, écran minimal, script de déploiement.
 - **M2 (en cours)** : service GPS de premier plan, alertes continues, limites depuis des tuiles OSM locales.
-  Service de premier plan, alertes son/vibration, notification permanente et lecture des tuiles
-  locales en place.
+  Service de premier plan, alertes son/vibration (retour réglable « Son », « Vibreur » ou
+  « Son et vibreur », trois bips courts sur le canal alarme à chaque excès et à chaque
+  rappel, repli sur la sonnerie d'alarme système, canal musique si le volume alarme est
+  nul, repli sur le vibreur en mode « Son » quand aucun canal audible n'a de volume,
+  bouton « Tester l'alerte »), notification permanente et lecture des tuiles locales en
+  place.
 - **M3 (retiré)** : le widget d'écran d'accueil (Compact / Détaillé) a été retiré à la
   demande ; la bulle flottante reste la seule interface externe.
 - **M4 (en cours)** : bulle flottante optionnelle, pipeline de tuiles OSM et publication.
   Bulle flottante par-dessus OsmAnd et les autres applications en place (interrupteur
   « Affichage » de l'écran principal, autorisation « Afficher par-dessus les autres
-  applications », position mémorisée) : elle affiche l'état du contrôle, la vitesse et la
-  limite, se rafraîchit seule, se recrée si le système retire sa fenêtre et passe en
-  « En attente du signal GPS » quand les relevés s'arrêtent. C'est une superposition
-  indépendante : aucune donnée n'est échangée avec OsmAnd. L'écran principal comporte un
-  bloc « Diagnostic » (âge du relevé GPS, tuiles OSM locales installées, état de la bulle,
-  présence d'OsmAnd sur l'appareil) pour distinguer un manque de couverture d'une panne.
+  applications », position mémorisée) : jauge circulaire compacte inspirée d'un compteur
+  (cadran sombre à graduations, vitesse au centre, mention « km/h » et pastille de limite
+  blanche cerclée de rouge en haut à droite, arc coloré selon l'état), complétée par une
+  pastille d'état. Elle se rafraîchit seule, se recrée si le système retire sa fenêtre et
+  passe en « En attente du signal GPS » quand les relevés s'arrêtent. En état normal elle
+  n'affiche aucun libellé « OK » (la jauge verte suffit) : seuls les états porteurs
+  d'information (excès, limite inconnue, arrêt, attente GPS) sont libellés. C'est une
+  superposition indépendante : aucune donnée n'est échangée avec OsmAnd. L'écran principal
+  comporte un bloc « Diagnostic » (âge du relevé GPS, tuiles OSM locales installées, état
+  de la bulle, présence d'OsmAnd sur l'appareil) pour distinguer un manque de couverture
+  d'une panne.
   Le raccourci lanceur « OsmAnd + bulle » et le bouton « Démarrer et ouvrir OsmAnd »
   activent la bulle, démarrent le suivi puis ouvrent OsmAnd (Android ne permettant pas
   de détecter automatiquement le lancement d'une autre application.
@@ -40,12 +49,19 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 - Limites légales issues d'OpenStreetMap (licence ODbL), stockées en tuiles compactes
   dans le téléphone (lisibles hors-ligne) et téléchargées à la demande par zone autour
   de la position via Overpass ; attribution ODbL affichée dans l'interface.
-- Alertes continues tant que la vitesse reste au-dessus de la limite : cadence
-  réglable 2 / 5 / 10 / 15 / 20 / 30 / 60 s ou alerte unique (défaut 15 s).
+- Alertes continues tant que la vitesse reste au-dessus de la limite + tolérance
+  réglable 0 / 1 / 2 / 5 km/h (défaut 0) : cadence réglable 2 / 5 / 10 / 15 / 20 / 30 / 60 s
+  ou alerte unique (défaut 15 s). Retour d'alerte réglable : « Son », « Vibreur » ou
+  « Son et vibreur » (défaut) ; le bouton « Tester l'alerte » de l'écran principal joue
+  immédiatement le retour choisi.
+- L'état du suivi affiché par l'écran principal tient compte du service réellement en
+  cours d'exécution : un état mémorisé laissé par un processus interrompu est corrigé au
+  lancement, et le bouton propose « Démarrer le suivi ».
 - Bulle flottante optionnelle par-dessus les autres applications (OsmAnd inclus),
   déplaçable, activable dans l'écran principal ; elle nécessite l'autorisation système
-  « Afficher par-dessus les autres applications ». Elle affiche l'état, la vitesse et la
-  limite ; c'est une superposition indépendante, sans communication avec OsmAnd.
+  « Afficher par-dessus les autres applications ». C'est une jauge circulaire (vitesse,
+  « km/h », pastille de limite et pastille d'état) ; c'est une superposition indépendante,
+  sans communication avec OsmAnd.
 - Aucun émoji dans l'interface, icônes vectorielles locales uniquement.
 
 ## Prérequis

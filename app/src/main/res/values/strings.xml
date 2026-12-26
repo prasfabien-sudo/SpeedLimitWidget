@@ -23,12 +23,18 @@
     <string name="settings_alerts">Alertes</string>
     <string name="setting_tolerance">Tolérance</string>
     <string name="setting_reminder">Rappel tant qu\'en excès</string>
+    <string name="setting_feedback">Alerte en cas d\'excès</string>
+    <string name="feedback_test_button">Tester l\'alerte</string>
     <string name="settings_display">Affichage</string>
     <string name="setting_bubble">Bulle flottante</string>
     <string name="bubble_description">Affiche l\'état, la vitesse et la limite par-dessus OsmAnd et les autres applications pendant le suivi.</string>
-    <string name="bubble_detail_speed_format">%1$d km/h</string>
-    <string name="bubble_detail_speed_limit_format">%1$d km/h · limite %2$d km/h</string>
     <string name="bubble_permission_missing">Autorisation « Afficher par-dessus les autres applications » requise pour la bulle.</string>
+    <string name="gauge_unit">km/h</string>
+    <string name="gauge_no_value">--</string>
+    <string name="gauge_description_no_speed">Vitesse en attente</string>
+    <string name="gauge_description_speed">Vitesse %1$d km/h</string>
+    <string name="gauge_description_speed_limit">Vitesse %1$d km/h, limite %2$d km/h</string>
+    <string name="gauge_description_overspeed">Vitesse %1$d km/h, limite %2$d km/h, excès de %3$d km/h</string>
     <string name="settings_diagnostic">Diagnostic</string>
     <string name="diag_gps_stopped">GPS : suivi arrêté</string>
     <string name="diag_gps_waiting">GPS : en attente d\'un relevé</string>
@@ -73,7 +79,6 @@
     <string name="tiles_remove_confirm_message">Les limites de vitesse ne seront plus disponibles jusqu\'à une nouvelle installation.</string>
     <string name="tiles_remove_confirm_action">Retirer</string>
     <string name="tiles_remove_done">Tuiles retirées.</string>
-    <string name="state_ok">OK</string>
     <string name="state_overspeed">EXCÈS +%1$d</string>
     <string name="state_unknown_limit">Limite inconnue</string>
     <string name="state_stopped">À l\'arrêt</string>
@@ -94,8 +99,9 @@
 
     <string-array name="tolerance_options">
         <item>0 km/h</item>
+        <item>+1 km/h</item>
+        <item>+2 km/h</item>
         <item>+5 km/h</item>
-        <item>+10 km/h</item>
     </string-array>
     <string-array name="reminder_options">
         <item>Toutes les 2 s</item>
@@ -106,5 +112,10 @@
         <item>Toutes les 30 s</item>
         <item>Toutes les 60 s</item>
         <item>Alerte unique</item>
+    </string-array>
+    <string-array name="feedback_options">
+        <item>Son</item>
+        <item>Vibreur</item>
+        <item>Son et vibreur</item>
     </string-array>
 </resources>

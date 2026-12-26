@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
  * Creee et pilotee par [SpeedMonitorService], elle n'est visible que si l'utilisateur
  * l'a activee dans l'ecran principal et si l'autorisation « Afficher par-dessus les
  * autres applications » est accordee. Deplacable au doigt, un appui ouvre l'application.
- * Elle affiche l'etat du controle, puis la vitesse et la limite quand un releve est disponible.
+ * Elle affiche une jauge circulaire (vitesse, « km/h » et pastille de limite) completee
+ * par une pastille d'etat coloree pour les etats porteurs d'information.
  */
 class BubbleOverlay(private val context: Context) {
 
@@ -36,10 +37,10 @@ class BubbleOverlay(private val context: Context) {
 
     private var bubbleView: LinearLayout? = null
     private var stateView: TextView? = null
-    private var detailView: TextView? = null
+    private var gaugeView: SpeedGaugeView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var lastLabel: String? = null
-    private var lastDetail: String? = null
+    private var labelApplied = false
     private var lastBackgroundRes = 0
     private var startX = 0
     private var startY = 0
@@ -114,37 +115,41 @@ class BubbleOverlay(private val context: Context) {
         }
         bubbleView = null
         stateView = null
-        detailView = null
+        gaugeView = null
         bubbleParams = null
         lastLabel = null
-        lastDetail = null
+        labelApplied = false
         lastBackgroundRes = 0
     }
 
     private fun show() {
         if (bubbleView != null) return
+        val gauge = SpeedGaugeView(context)
         val state = TextView(context).apply {
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = LABEL_TEXT_SIZE_SP
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-        }
-        val detail = TextView(context).apply {
-            setTextColor(Color.WHITE)
-            alpha = DETAIL_ALPHA
-            textSize = 12f
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            setPadding(
+                dp(LABEL_PADDING_H_DP),
+                dp(LABEL_PADDING_V_DP),
+                dp(LABEL_PADDING_H_DP),
+                dp(LABEL_PADDING_V_DP)
+            )
             visibility = View.GONE
         }
         val view = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            addView(state)
-            addView(detail)
+            addView(gauge, LinearLayout.LayoutParams(dp(GAUGE_SIZE_DP), dp(GAUGE_SIZE_DP)))
+            addView(
+                state,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(LABEL_TOP_MARGIN_DP) }
+            )
             setOnTouchListener(touchListener)
         }
         val params = WindowManager.LayoutParams(
@@ -183,10 +188,10 @@ class BubbleOverlay(private val context: Context) {
         }
         bubbleView = view
         stateView = state
-        detailView = detail
+        gaugeView = gauge
         bubbleParams = params
         lastLabel = null
-        lastDetail = null
+        labelApplied = false
         lastBackgroundRes = 0
         view.post { clampIntoBounds() }
         handler.removeCallbacks(tickRunnable)
@@ -234,29 +239,27 @@ class BubbleOverlay(private val context: Context) {
     private fun updateContent(runtime: RuntimeState) {
         val view = bubbleView ?: return
         val stateText = stateView ?: return
-        val detailText = detailView ?: return
+        val gauge = gaugeView ?: return
         val nowMs = System.currentTimeMillis()
+        val displayState = RuntimePresentation.displayState(runtime, nowMs)
         val label = stateLabel(context, runtime, nowMs)
-        val detail = detailLabel(context, runtime, nowMs)
-        val backgroundRes = backgroundFor(runtime, nowMs)
+        gauge.render(displayState, RuntimePresentation.detail(runtime, nowMs), runtime.overspeedKmh)
         var resized = false
-        if (label != lastLabel) {
-            stateText.text = label
-            lastLabel = label
-            resized = true
-        }
-        if (detail != lastDetail) {
-            if (detail == null) {
-                detailText.visibility = View.GONE
+        if (!labelApplied || label != lastLabel) {
+            if (label == null) {
+                stateText.visibility = View.GONE
             } else {
-                detailText.text = detail
-                detailText.visibility = View.VISIBLE
+                stateText.text = label
+                stateText.visibility = View.VISIBLE
             }
-            lastDetail = detail
+            lastLabel = label
+            labelApplied = true
             resized = true
         }
+        val backgroundRes = backgroundFor(runtime, nowMs)
         if (backgroundRes != lastBackgroundRes) {
-            view.setBackgroundResource(backgroundRes)
+            // La pastille d'etat reprend la couleur de l'etat ; la jauge est transparente autour.
+            stateText.setBackgroundResource(backgroundRes)
             lastBackgroundRes = backgroundRes
         }
         if (resized) {
@@ -323,36 +326,25 @@ class BubbleOverlay(private val context: Context) {
             context: Context,
             runtime: RuntimeState,
             nowMs: Long = System.currentTimeMillis()
-        ): String = when (RuntimePresentation.displayState(runtime, nowMs)) {
+        ): String? = when (RuntimePresentation.displayState(runtime, nowMs)) {
             DisplayState.NOT_MONITORING -> context.getString(R.string.state_not_monitoring)
             DisplayState.WAITING_GPS -> context.getString(R.string.state_waiting_gps)
             DisplayState.OVERSPEED -> context.getString(R.string.state_overspeed, runtime.overspeedKmh)
             DisplayState.UNKNOWN_LIMIT -> context.getString(R.string.state_unknown_limit)
             DisplayState.STOPPED -> context.getString(R.string.state_stopped)
-            DisplayState.OK -> context.getString(R.string.state_ok)
-        }
-
-        /** Ligne detail de la bulle (vitesse et limite), ou null si aucun releve exploitable. */
-        internal fun detailLabel(
-            context: Context,
-            runtime: RuntimeState,
-            nowMs: Long = System.currentTimeMillis()
-        ): String? = when (val detail = RuntimePresentation.detail(runtime, nowMs)) {
-            null -> null
-            is SpeedDetail.SpeedOnly ->
-                context.getString(R.string.bubble_detail_speed_format, detail.speedKmh)
-            is SpeedDetail.SpeedAndLimit -> context.getString(
-                R.string.bubble_detail_speed_limit_format,
-                detail.speedKmh,
-                detail.limitKmh
-            )
+            // Etat OK : la jauge suffit, aucun libelle d'etat n'est affiche.
+            DisplayState.OK -> null
         }
 
         private const val TAG = "SpeedBubble"
         private const val DEFAULT_RIGHT_INSET_DP = 96
         private const val DEFAULT_Y_RATIO = 0.25f
         private const val MIN_VISIBLE_DP = 48
-        private const val DETAIL_ALPHA = 0.9f
+        private const val GAUGE_SIZE_DP = 128
+        private const val LABEL_TEXT_SIZE_SP = 14f
+        private const val LABEL_PADDING_H_DP = 10
+        private const val LABEL_PADDING_V_DP = 4
+        private const val LABEL_TOP_MARGIN_DP = 2
         private const val REFRESH_INTERVAL_MS = 1000L
     }
 }

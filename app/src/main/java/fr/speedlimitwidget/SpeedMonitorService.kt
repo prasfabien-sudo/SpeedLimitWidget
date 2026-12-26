@@ -13,16 +13,11 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -37,7 +32,7 @@ class SpeedMonitorService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private lateinit var limitProvider: LimitProvider
     private var policy = SpeedAlertPolicy()
-    private var toneGenerator: ToneGenerator? = null
+    private var feedbackPlayer: AlertFeedbackPlayer? = null
     private var lastLocation: Location? = null
     private var currentIntervalMs = 0L
     private var stoppedSinceMs: Long? = null
@@ -65,6 +60,7 @@ class SpeedMonitorService : Service(), LocationListener {
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         limitProvider = TileLimitProvider(TileStore.tilesDir(this))
         bubble = BubbleOverlay(this)
+        feedbackPlayer = AlertFeedbackPlayer(this)
         createNotificationChannel()
     }
 
@@ -114,6 +110,7 @@ class SpeedMonitorService : Service(), LocationListener {
         stoppedSinceMs = null
         currentIntervalMs = 0L
         lastFixElapsedMs = 0L
+        running = true
         prefs.saveState(true, AlertState.STOPPED, 0, null, 0, 0L)
         bubble?.refresh()
         requestUpdates(MOVING_INTERVAL_MS)
@@ -137,6 +134,8 @@ class SpeedMonitorService : Service(), LocationListener {
 
     private fun stopMonitoring() {
         Log.d(TAG, "Arret du suivi")
+        running = false
+        feedbackPlayer?.stop()
         handler.removeCallbacks(watchdogRunnable)
         try {
             locationManager.removeUpdates(this)
@@ -222,6 +221,7 @@ class SpeedMonitorService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        running = false
         handler.removeCallbacks(watchdogRunnable)
         zoneExecutor.shutdownNow()
         policy.reset()
@@ -229,8 +229,8 @@ class SpeedMonitorService : Service(), LocationListener {
         prefs.saveState(false, AlertState.STOPPED, 0, null, 0, 0L)
         bubble?.hide()
         bubble = null
-        toneGenerator?.release()
-        toneGenerator = null
+        feedbackPlayer?.release()
+        feedbackPlayer = null
         super.onDestroy()
     }
 
@@ -298,35 +298,10 @@ class SpeedMonitorService : Service(), LocationListener {
         }
     }
 
+    /** Declenche le retour d'alerte choisi par l'utilisateur (son, vibreur ou les deux). */
     private fun feedback() {
-        beep()
-        vibrate()
+        feedbackPlayer?.play(prefs.feedbackMode)
     }
-
-    private fun beep() {
-        try {
-            val generator = toneGenerator ?: ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME).also {
-                toneGenerator = it
-            }
-            generator.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
-        } catch (_: RuntimeException) {
-            // Retour sonore indisponible sur cet appareil.
-        }
-    }
-
-    private fun vibrate() {
-        val vibrator = currentVibrator() ?: return
-        if (!vibrator.hasVibrator()) return
-        vibrator.vibrate(VibrationEffect.createWaveform(VIBRATION_PATTERN_MS, -1))
-    }
-
-    private fun currentVibrator(): Vibrator? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
 
     private fun updateNotification(decision: AlertDecision?) {
         val title: String
@@ -426,9 +401,13 @@ class SpeedMonitorService : Service(), LocationListener {
         private const val MAX_SPEED_DERIVATION_SEC = 10.0
         private const val ZONE_CHECK_INTERVAL_MS = 30_000L
         private const val ZONE_CHECK_DISTANCE_M = 500.0
-        private const val BEEP_DURATION_MS = 400
-        private const val BEEP_VOLUME = 90
-        private val VIBRATION_PATTERN_MS = longArrayOf(0L, 400L, 200L, 400L)
+
+        /** Vrai tant que le service de suivi tourne dans ce processus. */
+        @Volatile
+        private var running = false
+
+        /** Vrai si le service de suivi existe encore dans ce processus. */
+        internal fun isRunning(): Boolean = running
 
         /** Demarre le suivi si la localisation precise est deja accordee. */
         fun start(context: Context) {
@@ -451,6 +430,8 @@ class SpeedMonitorService : Service(), LocationListener {
 
         /** Met a jour l'affichage de la bulle flottante quand le suivi est deja actif. */
         fun refreshBubble(context: Context) {
+            // Ne relance pas le service pour la seule bulle s'il ne tourne plus.
+            if (!isRunning()) return
             try {
                 context.startService(
                     Intent(context, SpeedMonitorService::class.java).setAction(ACTION_REFRESH_BUBBLE)

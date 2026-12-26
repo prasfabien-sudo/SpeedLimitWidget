@@ -11,19 +11,38 @@ data class RuntimeState(
     val lastUpdateMs: Long = 0L
 )
 
+/** Retour declenche en cas d'exces de vitesse : son, vibration ou les deux. */
+enum class AlertFeedback {
+    SOUND, VIBRATION, BOTH;
+
+    companion object {
+        /** Relit la valeur memorisee ; une valeur absente ou inconnue retombe sur [BOTH]. */
+        fun fromStored(stored: String?): AlertFeedback =
+            entries.firstOrNull { it.name == stored } ?: BOTH
+    }
+}
+
 /** Preferences partagees : reglages utilisateur et instantane de l etat courant. */
 class Prefs(context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
+    /** Tolerance appliquee au seuil d'exces ; une valeur hors liste retombe sur le defaut. */
     var toleranceKmh: Int
-        get() = prefs.getInt(KEY_TOLERANCE, DEFAULT_TOLERANCE)
+        get() = prefs.getInt(KEY_TOLERANCE, DEFAULT_TOLERANCE).let { stored ->
+            if (stored in TOLERANCE_VALUES) stored else DEFAULT_TOLERANCE
+        }
         set(value) = prefs.edit().putInt(KEY_TOLERANCE, value).apply()
 
     var reminderIntervalSec: Int
         get() = prefs.getInt(KEY_REMINDER, DEFAULT_REMINDER)
         set(value) = prefs.edit().putInt(KEY_REMINDER, value).apply()
+
+    /** Retour declenche a chaque exces : son, vibreur ou les deux. */
+    var feedbackMode: AlertFeedback
+        get() = AlertFeedback.fromStored(prefs.getString(KEY_FEEDBACK, null))
+        set(value) = prefs.edit().putString(KEY_FEEDBACK, value.name).apply()
 
     /** Interroge les tuiles de limite meme a l arret (sous 5 km/h). */
     var lookupLimitWhileStopped: Boolean
@@ -129,10 +148,17 @@ class Prefs(context: Context) {
         const val FILE_NAME = "speed_limit_widget"
         const val DEFAULT_TOLERANCE = 0
         const val DEFAULT_REMINDER = 15
+
+        /** Valeurs de tolerance proposees dans l'ecran principal, dans l'ordre du menu. */
+        val TOLERANCE_VALUES = intArrayOf(0, 1, 2, 5)
+
+        /** Modes de retour d'alerte proposes dans l'ecran principal, dans l'ordre du menu. */
+        val FEEDBACK_VALUES = arrayOf(AlertFeedback.SOUND, AlertFeedback.VIBRATION, AlertFeedback.BOTH)
         const val NO_BUBBLE_POSITION = Int.MIN_VALUE
 
         private const val KEY_TOLERANCE = "tolerance_kmh"
         private const val KEY_REMINDER = "reminder_interval_sec"
+        private const val KEY_FEEDBACK = "alert_feedback"
         private const val KEY_LOOKUP_WHILE_STOPPED = "lookup_while_stopped"
         private const val KEY_BUBBLE_ENABLED = "bubble_enabled"
         private const val KEY_BUBBLE_X = "bubble_x"

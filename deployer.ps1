@@ -59,12 +59,31 @@ function Resolve-Adb {
     return $adb
 }
 
+function Invoke-Adb {
+    param([string]$Adb, [string[]]$Arguments)
+
+    # PowerShell 5.1 transforme toute ligne ecrite sur stderr par un programme natif
+    # (par exemple « daemon not running; starting now ») en erreur terminante quand
+    # $ErrorActionPreference vaut Stop : on repasse en Continue pour ADB.
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        Push-Location $projectRoot
+        $output = @(& $Adb @Arguments 2>&1 | ForEach-Object { "$_" })
+        $exitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $previousErrorAction
+    }
+    return [pscustomobject]@{ Output = $output; ExitCode = $exitCode }
+}
+
 function Get-Devices {
     param([string]$Adb)
-    $lines = & $Adb devices 2>$null
+    $result = Invoke-Adb -Adb $Adb -Arguments @('devices')
     $serials = @()
-    foreach ($line in $lines) {
-        if ($line -match '^(\S+)\s+device$') {
+    foreach ($line in $result.Output) {
+        if ($line -match '^(\S+)\s+device\s*$') {
             $serials += $Matches[1]
         }
     }
@@ -188,17 +207,22 @@ try {
             $serial = Select-DeviceSerial -Adb $adb -RequestedTarget $Target
         }
         Write-Host "Installation sur $serial..."
-        $installOutput = & $adb -s $serial install -r $apk 2>&1
-        $installExitCode = $LASTEXITCODE
-        $installOutput | ForEach-Object { Write-Host "$_" }
-        if ($installExitCode -ne 0) {
-            throw "Echec de l'installation (code $installExitCode)."
+        $install = Invoke-Adb -Adb $adb -Arguments @('-s', $serial, 'install', '-r', $apk)
+        $install.Output | ForEach-Object { Write-Host "$_" }
+        $installFailure = @($install.Output | Where-Object { $_ -match '^Failure' })
+        if ($install.ExitCode -ne 0) {
+            throw "Echec de l'installation (code $($install.ExitCode))."
+        }
+        if ($installFailure.Count -gt 0) {
+            throw "Echec de l'installation : $($installFailure[0])"
         }
 
         if ($Launch) {
-            & $adb -s $serial shell am start -n 'fr.speedlimitwidget/.MainActivity' | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-                throw "Echec de l'ouverture de l'application (code $LASTEXITCODE)."
+            $launch = Invoke-Adb -Adb $adb -Arguments @('-s', $serial, 'shell', 'am', 'start', '-n', 'fr.speedlimitwidget/.MainActivity')
+            $launchFailure = @($launch.Output | Where-Object { $_ -match '^Error' })
+            if ($launch.ExitCode -ne 0 -or $launchFailure.Count -gt 0) {
+                $launch.Output | ForEach-Object { Write-Host "$_" }
+                throw "Echec de l'ouverture de l'application (code $($launch.ExitCode))."
             }
             Write-Host 'Application ouverte.'
         }

@@ -37,6 +37,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var grantBackgroundButton: Button
     private lateinit var toleranceSpinner: Spinner
     private lateinit var reminderSpinner: Spinner
+    private lateinit var feedbackSpinner: Spinner
+    private var feedbackPlayer: AlertFeedbackPlayer? = null
     private lateinit var bubbleSwitch: MaterialSwitch
     private lateinit var bubbleText: TextView
     private var bubbleTextDefaultColor = 0
@@ -98,6 +100,7 @@ class MainActivity : AppCompatActivity() {
 
         startStopButton.setOnClickListener { onStartStopClicked() }
         startOsmandButton.setOnClickListener { startMonitoringAndOpenOsmAnd() }
+        findViewById<Button>(R.id.testAlertButton).setOnClickListener { onTestAlertClicked() }
         grantLocationButton.setOnClickListener { ensureStartPermissions() }
         grantBackgroundButton.setOnClickListener { requestBackgroundLocation() }
         bubbleSwitch.setOnCheckedChangeListener { _, checked -> onBubbleToggled(checked) }
@@ -143,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         grantBackgroundButton = findViewById(R.id.grantBackgroundButton)
         toleranceSpinner = findViewById(R.id.toleranceSpinner)
         reminderSpinner = findViewById(R.id.reminderSpinner)
+        feedbackSpinner = findViewById(R.id.feedbackSpinner)
         bubbleSwitch = findViewById(R.id.bubbleSwitch)
         bubbleText = findViewById(R.id.bubbleText)
         bubbleTextDefaultColor = bubbleText.currentTextColor
@@ -165,10 +169,12 @@ class MainActivity : AppCompatActivity() {
         )
         toleranceAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         toleranceSpinner.adapter = toleranceAdapter
-        toleranceSpinner.setSelection(TOLERANCE_VALUES.indexOf(prefs.toleranceKmh).coerceAtLeast(0))
+        toleranceSpinner.setSelection(
+            Prefs.TOLERANCE_VALUES.indexOf(prefs.toleranceKmh).coerceAtLeast(0)
+        )
         toleranceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs.toleranceKmh = TOLERANCE_VALUES[position]
+                prefs.toleranceKmh = Prefs.TOLERANCE_VALUES[position]
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -189,10 +195,40 @@ class MainActivity : AppCompatActivity() {
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+
+        val feedbackAdapter = ArrayAdapter.createFromResource(
+            this,
+            R.array.feedback_options,
+            android.R.layout.simple_spinner_item
+        )
+        feedbackAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        feedbackSpinner.adapter = feedbackAdapter
+        feedbackSpinner.setSelection(
+            Prefs.FEEDBACK_VALUES.indexOf(prefs.feedbackMode).coerceAtLeast(0)
+        )
+        feedbackSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                prefs.feedbackMode = Prefs.FEEDBACK_VALUES[position]
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    /** Joue le retour d'alerte choisi pour verifier qu'il est perceptible sur l'appareil. */
+    private fun onTestAlertClicked() {
+        val player = feedbackPlayer ?: AlertFeedbackPlayer(this).also { feedbackPlayer = it }
+        player.play(prefs.feedbackMode)
+    }
+
+    override fun onDestroy() {
+        feedbackPlayer?.release()
+        feedbackPlayer = null
+        super.onDestroy()
     }
 
     private fun onStartStopClicked() {
-        if (prefs.readState().monitoring) {
+        if (isMonitoringActive()) {
             SpeedMonitorService.stop(this)
             refreshState()
             return
@@ -295,7 +331,7 @@ class MainActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
 
     private fun refreshState() {
-        val runtime = prefs.readState()
+        val runtime = normalizedState()
         statusText.setText(if (runtime.monitoring) R.string.status_running else R.string.status_stopped)
         statusText.setTextColor(ContextCompat.getColor(this, statusColor(runtime)))
         startStopButton.setText(
@@ -508,6 +544,29 @@ class MainActivity : AppCompatActivity() {
         false
     }
 
+    /** Vrai si le service de suivi tourne reellement dans ce processus. */
+    private fun isMonitoringActive(): Boolean =
+        prefs.readState().monitoring && SpeedMonitorService.isRunning()
+
+    /**
+     * Etat courant, en corrigeant un etat memorise perime : si le processus a ete interrompu
+     * sans arreter le service, le drapeau persiste resterait a « suivi actif » alors qu'aucun
+     * service ne tourne.
+     */
+    private fun normalizedState(): RuntimeState {
+        val stored = prefs.readState()
+        if (!stored.monitoring || SpeedMonitorService.isRunning()) return stored
+        prefs.saveState(false, AlertState.STOPPED, 0, null, 0, 0L)
+        return stored.copy(
+            monitoring = false,
+            state = AlertState.STOPPED,
+            speedKmh = 0,
+            limitKmh = null,
+            overspeedKmh = 0,
+            lastUpdateMs = 0L
+        )
+    }
+
     private fun refreshBubbleSection() {
         val overlays = Settings.canDrawOverlays(this)
         val checked = (prefs.bubbleEnabled || pendingBubbleEnable) && overlays
@@ -560,7 +619,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun notifyServiceBubble() {
-        if (prefs.readState().monitoring) {
+        if (isMonitoringActive()) {
             SpeedMonitorService.refreshBubble(this)
         }
     }
@@ -601,7 +660,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REFRESH_INTERVAL_MS = 1000L
-        private val TOLERANCE_VALUES = intArrayOf(0, 5, 10)
         private val REMINDER_VALUES = intArrayOf(2, 5, 10, 15, 20, 30, 60, 0)
         private val OSMAND_PACKAGES = listOf("net.osmand.plus", "net.osmand")
         private const val EXTRA_START_AND_OPEN_OSMAND = "fr.speedlimitwidget.extra.START_AND_OPEN_OSMAND"

@@ -5,4 +5,15 @@
     <color name="state_overspeed">#FFC62828</color>
     <color name="state_unknown">#FFEF6C00</color>
     <color name="state_stopped">#FF455A64</color>
+    <color name="gauge_dial">#FF33393F</color>
+    <color name="gauge_tick">#FF6F7B85</color>
+    <color name="gauge_speed">#FFF7F9FA</color>
+    <color name="gauge_unit">#FFE1E6EA</color>
+    <color name="gauge_ok">#FF4CAF50</color>
+    <color name="gauge_warn">#FFF57C00</color>
+    <color name="gauge_red">#FFF25A50</color>
+    <color name="gauge_idle">#FF78909C</color>
+    <color name="gauge_badge_face">#FFFFFFFF</color>
+    <color name="gauge_badge_text">#FF1C1F21</color>
+    <color name="gauge_badge_idle_ring">#FF9EA8B0</color>
 </resources>
