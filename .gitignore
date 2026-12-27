@@ -17,6 +17,7 @@ local.properties
 # Journaux des scripts
 deployer-build.log
 deployer-deploy.log
+deployer-fdroid.log
 
 # Système
 .DS_Store

@@ -18,6 +18,11 @@
 - Les exécuter uniquement lors de la création d'une nouvelle fonctionnalité ou sur demande explicite de l'utilisateur.
 - En cas de doute sur la nécessité de lancer les tests, demander l'accord de l'utilisateur avant l'exécution, puis exploiter et rapporter les résultats.
 
+## Dépendances externes
+
+- L'application ne dépend d'aucune autre application installée : ne pas réintroduire de lien, de requête de paquet ou de libellé vers une application tierce (navigation ou autre).
+- La publication F-Droid est préparée : pas de dépendance propriétaire, pas de traqueur, licence GPL-3.0-or-later ; mettre à jour `fastlane/metadata/android/fr-FR/` (notes de version par `versionCode`) et `fdroid/metadata/fr.speedlimitwidget.yml` à chaque version.
+
 ## Stack et versions
 
 - Kotlin natif, XML Views et Material, sans bibliothèque d'icônes ni framework web.

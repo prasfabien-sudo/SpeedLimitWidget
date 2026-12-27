@@ -1,6 +1,7 @@
 package fr.speedlimitwidget
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -15,6 +16,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -31,7 +33,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var liveLimitText: TextView
     private lateinit var liveOverspeedText: TextView
     private lateinit var startStopButton: Button
-    private lateinit var startOsmandButton: Button
     private lateinit var permissionsText: TextView
     private lateinit var grantLocationButton: Button
     private lateinit var grantBackgroundButton: Button
@@ -44,7 +45,11 @@ class MainActivity : AppCompatActivity() {
     private var bubbleTextDefaultColor = 0
     private var updatingBubbleSwitch = false
     private var pendingBubbleEnable = false
-    private var openOsmAndAfterOverlay = false
+    private lateinit var contactAuthorButton: Button
+    private lateinit var reportBugButton: Button
+    private lateinit var suggestImprovementButton: Button
+    private lateinit var aboutEmailText: TextView
+    private lateinit var donateButton: Button
     private lateinit var diagnosticText: TextView
     private lateinit var tilesStatusText: TextView
     private lateinit var removeTilesButton: Button
@@ -76,17 +81,12 @@ class MainActivity : AppCompatActivity() {
     private val overlayLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        val resumeOsmAnd = openOsmAndAfterOverlay
-        openOsmAndAfterOverlay = false
         if (pendingBubbleEnable) {
             pendingBubbleEnable = false
             if (Settings.canDrawOverlays(this)) {
                 prefs.bubbleEnabled = true
                 notifyServiceBubble()
             }
-        }
-        if (resumeOsmAnd && Settings.canDrawOverlays(this)) {
-            startMonitoringAndOpenOsmAnd()
         }
         refreshState()
     }
@@ -100,7 +100,6 @@ class MainActivity : AppCompatActivity() {
         setupSpinners()
 
         startStopButton.setOnClickListener { onStartStopClicked() }
-        startOsmandButton.setOnClickListener { startMonitoringAndOpenOsmAnd() }
         findViewById<Button>(R.id.testAlertButton).setOnClickListener { onTestAlertClicked() }
         grantLocationButton.setOnClickListener { ensureStartPermissions() }
         grantBackgroundButton.setOnClickListener { requestBackgroundLocation() }
@@ -113,19 +112,29 @@ class MainActivity : AppCompatActivity() {
         tilesInferDefaultsSwitch.setOnCheckedChangeListener { _, checked ->
             onTileInferDefaultsToggled(checked)
         }
+        contactAuthorButton.setOnClickListener {
+            openMail(R.string.about_mail_subject, R.string.about_mail_body_format)
+        }
+        reportBugButton.setOnClickListener {
+            openMail(R.string.about_bug_subject, R.string.about_bug_body_format)
+        }
+        suggestImprovementButton.setOnClickListener {
+            openMail(R.string.about_improvement_subject, R.string.about_improvement_body_format)
+        }
+        donateButton.setOnClickListener { openDonatePage() }
         if (prefs.autoTileUpdate) {
             TileUpdateScheduler.schedule(this)
         }
 
+        aboutEmailText.text = getString(
+            R.string.about_email_format,
+            getString(R.string.about_email_address)
+        )
         findViewById<TextView>(R.id.versionText).text = getString(
             R.string.version_format,
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE
         )
-
-        if (savedInstanceState == null) {
-            handleStartIntent(intent)
-        }
     }
 
     override fun onResume() {
@@ -144,7 +153,6 @@ class MainActivity : AppCompatActivity() {
         liveLimitText = findViewById(R.id.liveLimitText)
         liveOverspeedText = findViewById(R.id.liveOverspeedText)
         startStopButton = findViewById(R.id.startStopButton)
-        startOsmandButton = findViewById(R.id.startOsmandButton)
         permissionsText = findViewById(R.id.permissionsText)
         grantLocationButton = findViewById(R.id.grantLocationButton)
         grantBackgroundButton = findViewById(R.id.grantBackgroundButton)
@@ -154,6 +162,11 @@ class MainActivity : AppCompatActivity() {
         bubbleSwitch = findViewById(R.id.bubbleSwitch)
         bubbleText = findViewById(R.id.bubbleText)
         bubbleTextDefaultColor = bubbleText.currentTextColor
+        contactAuthorButton = findViewById(R.id.contactAuthorButton)
+        reportBugButton = findViewById(R.id.reportBugButton)
+        suggestImprovementButton = findViewById(R.id.suggestImprovementButton)
+        aboutEmailText = findViewById(R.id.aboutEmailText)
+        donateButton = findViewById(R.id.donateButton)
         diagnosticText = findViewById(R.id.diagnosticText)
         tilesStatusText = findViewById(R.id.tilesStatusText)
         removeTilesButton = findViewById(R.id.removeTilesButton)
@@ -262,54 +275,40 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    /** Traite l'extra du raccourci lanceur « OsmAnd + bulle ». */
-    private fun handleStartIntent(intent: Intent?) {
-        if (intent == null) return
-        val requested = intent.getBooleanExtra(EXTRA_START_AND_OPEN_OSMAND, false) ||
-            intent.getStringExtra(EXTRA_START_AND_OPEN_OSMAND) == "true"
-        if (!requested) return
-        intent.removeExtra(EXTRA_START_AND_OPEN_OSMAND)
-        startMonitoringAndOpenOsmAnd()
+    /** Ouvre le client de messagerie avec un objet et un corps de message pre-remplis. */
+    private fun openMail(subjectRes: Int, bodyRes: Int) {
+        val address = getString(R.string.about_email_address)
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address")).apply {
+            putExtra(Intent.EXTRA_SUBJECT, getString(subjectRes))
+            putExtra(
+                Intent.EXTRA_TEXT,
+                getString(bodyRes, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+            )
+        }
+        if (tryStartActivity(intent)) return
+        Toast.makeText(
+            this,
+            getString(R.string.about_no_mail_app, address),
+            Toast.LENGTH_LONG
+        ).show()
     }
 
-    /** Active la bulle, demarre le suivi si besoin puis ouvre OsmAnd. */
-    private fun startMonitoringAndOpenOsmAnd() {
-        val launchIntent = osmAndLaunchIntent()
-        if (launchIntent == null) {
-            refreshState()
-            return
-        }
-        if (!ensureBubbleReady()) return
-        if (!ensureStartPermissions()) return
-        if (!prefs.readState().monitoring) {
-            SpeedMonitorService.start(this)
-        }
-        try {
-            startActivity(launchIntent)
-        } catch (_: RuntimeException) {
-            refreshState()
-            return
-        }
-        finish()
+    /** Ouvre la page de don PayPal dans le navigateur. */
+    private fun openDonatePage() {
+        val url = getString(R.string.about_donate_url)
+        if (tryStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) return
+        Toast.makeText(this, getString(R.string.about_no_browser, url), Toast.LENGTH_LONG).show()
     }
 
-    /** Retourne vrai si la bulle est operationnelle ; sinon declenche la demande d'autorisation. */
-    private fun ensureBubbleReady(): Boolean {
-        if (!Settings.canDrawOverlays(this)) {
-            pendingBubbleEnable = true
-            openOsmAndAfterOverlay = true
-            requestOverlayPermission()
-            return false
-        }
-        if (!prefs.bubbleEnabled) {
-            prefs.bubbleEnabled = true
-            notifyServiceBubble()
-        }
-        return true
+    /** Lance une activite externe sans laisser une application absente tuer le processus. */
+    private fun tryStartActivity(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: RuntimeException) {
+        false
     }
-
-    private fun osmAndLaunchIntent(): Intent? =
-        OSMAND_PACKAGES.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
 
     private fun requestBackgroundLocation() {
         permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
@@ -370,15 +369,9 @@ class MainActivity : AppCompatActivity() {
         refreshBubbleSection()
         refreshTilesSection()
         refreshDiagnostic(runtime)
-        refreshOsmAndAction()
     }
 
-    /** Le bouton d'ouverture d'OsmAnd n'a de sens que si OsmAnd est installe. */
-    private fun refreshOsmAndAction() {
-        startOsmandButton.visibility = if (isOsmAndInstalled()) View.VISIBLE else View.GONE
-    }
-
-    /** Etat reel de la chaine : GPS, tuiles OSM locales, bulle et presence d'OsmAnd. */
+    /** Etat reel de la chaine : GPS, tuiles OSM locales et bulle. */
     private fun refreshDiagnostic(runtime: RuntimeState) {
         val nowMs = System.currentTimeMillis()
         val lines = ArrayList<String>()
@@ -412,15 +405,6 @@ class MainActivity : AppCompatActivity() {
                 else -> getString(R.string.diag_overlay_active)
             }
         )
-
-        lines.add(
-            if (isOsmAndInstalled()) {
-                getString(R.string.diag_osmand_installed)
-            } else {
-                getString(R.string.diag_osmand_missing)
-            }
-        )
-        lines.add(getString(R.string.diag_link_none))
 
         diagnosticText.text = lines.joinToString("\n")
     }
@@ -547,20 +531,6 @@ class MainActivity : AppCompatActivity() {
         return areasCache
     }
 
-    private fun isOsmAndInstalled(): Boolean = OSMAND_PACKAGES.any { isPackageInstalled(it) }
-
-    private fun isPackageInstalled(packageName: String): Boolean = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, 0)
-        }
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
-
     /** Vrai si le service de suivi tourne reellement dans ce processus. */
     private fun isMonitoringActive(): Boolean =
         prefs.readState().monitoring && SpeedMonitorService.isRunning()
@@ -679,7 +649,5 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val REFRESH_INTERVAL_MS = 1000L
         private val REMINDER_VALUES = intArrayOf(2, 5, 10, 15, 20, 30, 60, 0)
-        private val OSMAND_PACKAGES = listOf("net.osmand.plus", "net.osmand")
-        private const val EXTRA_START_AND_OPEN_OSMAND = "fr.speedlimitwidget.extra.START_AND_OPEN_OSMAND"
     }
 }

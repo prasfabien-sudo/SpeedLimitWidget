@@ -1,0 +1,7 @@
+Version 0.9.0
+
+- Le raccourci de l'application affiche directement la bulle flottante et démarre le suivi, sans passer par l'écran de réglages.
+- Le raccourci statique du lanceur ouvre désormais les réglages.
+- Nouvelle section « À propos » : écriture à l'auteur, signalement de bug, proposition d'amélioration et don PayPal.
+- Retrait du lien avec une application de navigation tierce : l'application ne dépend plus d'aucune autre application.
+- Retrait d'un miroir Overpass opéré par un service propriétaire.

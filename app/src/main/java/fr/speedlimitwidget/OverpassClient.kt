@@ -18,8 +18,7 @@ internal object OverpassClient {
     val DEFAULT_ENDPOINTS = listOf(
         "https://overpass.openstreetmap.fr/api/interpreter",
         "https://overpass-api.de/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+        "https://overpass.kumi.systems/api/interpreter"
     )
 
     private const val MIN_CELL_DEG = 0.0125

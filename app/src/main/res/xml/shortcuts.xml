@@ -2,17 +2,13 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_osmand"
-        android:shortcutId="start_and_open_osmand"
-        android:shortcutLongLabel="@string/shortcut_osmand_long"
-        android:shortcutShortLabel="@string/shortcut_osmand_short">
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutId="open_settings"
+        android:shortcutLongLabel="@string/shortcut_settings_long"
+        android:shortcutShortLabel="@string/shortcut_settings_short">
         <intent
             android:action="android.intent.action.MAIN"
             android:targetClass="fr.speedlimitwidget.MainActivity"
-            android:targetPackage="fr.speedlimitwidget">
-            <extra
-                android:name="fr.speedlimitwidget.extra.START_AND_OPEN_OSMAND"
-                android:value="true" />
-        </intent>
+            android:targetPackage="fr.speedlimitwidget" />
     </shortcut>
 </shortcuts>

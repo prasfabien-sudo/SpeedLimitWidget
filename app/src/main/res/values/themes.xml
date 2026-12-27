@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SpeedLimitWidget" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <!-- Activite de lancement de la bulle : aucune interface, aucun effet de transition. -->
+    <style name="Theme.SpeedLimitWidget.Transparent">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

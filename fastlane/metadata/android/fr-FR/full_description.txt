@@ -1,0 +1,19 @@
+SpeedLimitWidget alerte en cas d'excès de vitesse par rapport à la limite légale et affiche la vitesse courante dans une bulle flottante superposée aux autres applications.
+
+Une alerte sonore, par vibration ou les deux (au choix) se déclenche dès que la vitesse dépasse la limite autorisée, avec une tolérance réglable (0, 1, 2 ou 5 km/h) et une cadence de rappel réglable tant que l'excès persiste. Un bouton de test permet de vérifier immédiatement que l'alerte choisie est perceptible sur l'appareil.
+
+La bulle flottante est une jauge circulaire compacte qui affiche la vitesse, la mention km/h et la limite en vigueur. Elle est déplaçable au doigt, se souvient de sa position, se rafraîchit en continu et se recrée si le système retire sa fenêtre. L'état se lit aux couleurs de la jauge : vert quand la vitesse est conforme, rouge en excès, orange lorsque la limite est inconnue, gris à l'arrêt. Un appui sur la bulle ouvre l'écran de réglages.
+
+Le raccourci de l'application affiche directement la bulle et démarre le suivi, sans passer par les réglages.
+
+Les limites de vitesse proviennent d'OpenStreetMap (licence ODbL, attribution affichée dans l'application) et sont téléchargées par zone autour de la position, puis conservées localement : elles restent utilisables hors-ligne. Les limites inconnues peuvent être complétées par les limites légales françaises par défaut (50, 80 ou 130 km/h selon la voirie).
+
+L'application fonctionne sans compte, sans publicité, sans traqueur et sans service propriétaire. Elle ne nécessite aucune communication avec une autre application. Un écran de diagnostic indique l'âge du dernier relevé GPS, le nombre de tuiles installées, la couverture de la zone et l'état de la bulle.
+
+Autorisations utilisées : localisation précise (mesure de la vitesse), localisation en arrière-plan (suivi continu), notifications (notification permanente du suivi), superposition aux autres applications (bulle flottante), accès réseau (téléchargement des tuiles de limites).
+
+Code source : https://github.com/prasfabien-sudo/SpeedLimitWidget
+
+Application développée bénévolement par Fabien Pras. Retours, bugs et propositions d'amélioration : athenys.astro@gmail.com. Un don via PayPal (https://paypal.me/fabienpras) aide à financer le temps de développement et les appareils de test.
+
+Licence du code : GNU GPL v3 ou ultérieure.

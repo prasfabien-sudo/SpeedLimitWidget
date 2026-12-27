@@ -18,7 +18,7 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 - **M3 (retiré)** : le widget d'écran d'accueil (Compact / Détaillé) a été retiré à la
   demande ; la bulle flottante reste la seule interface externe.
 - **M4 (en cours)** : bulle flottante optionnelle, pipeline de tuiles OSM et publication.
-  Bulle flottante par-dessus OsmAnd et les autres applications en place (interrupteur
+  Bulle flottante par-dessus les autres applications en place (interrupteur
   « Affichage » de l'écran principal, autorisation « Afficher par-dessus les autres
   applications », position mémorisée) : jauge circulaire compacte inspirée d'un compteur
   (cadran sombre à graduations, vitesse au centre, mention « km/h » et pastille de limite
@@ -26,13 +26,16 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   l'état se lit aux couleurs de la jauge (nombre et arc rouges en excès, arc orange quand
   la limite est inconnue, gris à l'arrêt, vitesse « -- » en attente du signal GPS). Elle
   se rafraîchit seule et se recrée si le système retire sa fenêtre. C'est une
-  superposition indépendante : aucune donnée n'est échangée avec OsmAnd. L'écran principal
-  comporte un bloc « Diagnostic » (âge du relevé GPS, tuiles OSM locales installées, état
-  de la bulle, présence d'OsmAnd sur l'appareil) pour distinguer un manque de couverture
-  d'une panne.
-  Le raccourci lanceur « OsmAnd + bulle » et le bouton « Démarrer et ouvrir OsmAnd »
-  activent la bulle, démarrent le suivi puis ouvrent OsmAnd (Android ne permettant pas
-  de détecter automatiquement le lancement d'une autre application.
+  superposition indépendante : aucune donnée n'est échangée avec une autre application.
+  L'écran principal comporte un bloc « Diagnostic » (âge du relevé GPS, tuiles OSM locales
+  installées, état de la bulle) pour distinguer un manque de couverture d'une panne.
+  L'application ne dépend d'aucune autre application installée ; le raccourci statique du
+  lanceur (appui long sur l'icône) ouvre directement les réglages.
+  Le raccourci de l'application (icône du lanceur) affiche directement la bulle sans
+  passer par l'écran de réglages : la bulle est activée et le suivi démarré, l'activité
+  de lancement se terminant aussitôt. L'écran de réglages n'est ouvert d'emblée que si
+  l'autorisation de superposition ou la localisation précise manquent ; il reste
+  accessible à tout moment par un appui sur la bulle ou sur la notification permanente.
   Tuiles OSM téléchargées automatiquement par zone autour de la position (rayon 10 km,
   rechargement quand la position approche à 2 km de la limite couverte) : requêtes
   Overpass à l'exécution avec miroirs et temporisation, fusion des tuiles dans le
@@ -45,6 +48,14 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   (WorkManager) et réglages (mise à jour automatique, Wi-Fi uniquement, recherche de la
   limite même à l'arrêt, limites par défaut). Le Diagnostic indique le nombre de tuiles,
   la couverture de la zone et la date de mise à jour.
+  Section « À propos » dans l'écran principal : auteur, boutons « Écrire à l'auteur »,
+  « Signaler un bug » et « Proposer une amélioration » (messages `mailto:` préremplis avec
+  la version de l'application), adresse de contact affichée et lien de don PayPal.
+  Toutes les références à une application de navigation tierce ont été retirées : plus
+  aucun lien ni requête de paquet vers une autre application.
+  Préparation de la publication F-Droid : licence GPL-3.0-or-later (`LICENSE`),
+  métadonnées `fastlane/metadata/android/fr-FR/` et modèle de métadonnées fdroiddata
+  (`fdroid/`).
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus
@@ -60,11 +71,12 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 - L'état du suivi affiché par l'écran principal tient compte du service réellement en
   cours d'exécution : un état mémorisé laissé par un processus interrompu est corrigé au
   lancement, et le bouton propose « Démarrer le suivi ».
-- Bulle flottante optionnelle par-dessus les autres applications (OsmAnd inclus),
-  déplaçable, activable dans l'écran principal ; elle nécessite l'autorisation système
-  « Afficher par-dessus les autres applications ». C'est une jauge circulaire (vitesse,
-  « km/h » et pastille de limite) sans texte d'état ; c'est une superposition indépendante,
-  sans communication avec OsmAnd.
+- Bulle flottante optionnelle par-dessus les autres applications, déplaçable, activable
+  dans l'écran principal ; elle nécessite l'autorisation système « Afficher par-dessus les
+  autres applications ». Le raccourci de l'application l'affiche directement et l'écran de
+  réglages s'ouvre par un appui sur la bulle. C'est une jauge circulaire (vitesse,
+  « km/h » et pastille de limite) sans texte d'état ; c'est une superposition
+  indépendante, sans communication avec une autre application.
 - Aucun émoji dans l'interface, icônes vectorielles locales uniquement.
 
 ## Prérequis
@@ -131,7 +143,7 @@ quelques centaines de Ko à quelques Mo par zone depuis l'ajout des routes local
 limite explicite), « Rechercher la limite même à l'arrêt » (activé par défaut : la limite
 est cherchée aussi sous 5 km/h) et « Compléter avec les limites par défaut (50 / 80 / 130) »
 (activé par défaut). Les serveurs Overpass par défaut sont `overpass.openstreetmap.fr`,
-`overpass-api.de`, `overpass.kumi.systems` puis `maps.mail.ru`, essayés successivement en
+`overpass-api.de` puis `overpass.kumi.systems`, essayés successivement en
 cas d'erreur ou de réponse inexploitable. Une réponse trop volumineuse (plus de 8 Mo) est
 lue en flux borné et l'emprise est alors découpée automatiquement en quartiers, avec un
 budget maximal de 64 requêtes par mise à jour.
@@ -156,13 +168,44 @@ SpeedLimitWidget/
 │  └─ src/main/java/fr/speedlimitwidget/
 ├─ pipeline/                     Pipeline de construction des tuiles OSM (Node.js)
 │  └─ build-tiles.mjs            Archive de tuiles (Overpass, GeoJSON seq)
+├─ fastlane/metadata/android/    Fiche F-Droid (titre, descriptions, notes de version)
+├─ fdroid/                       Modèle de métadonnées fdroiddata et procédure de publication
 ├─ .github/workflows/data.yml    Reconstruction mensuelle des tuiles (GitHub Actions)
+├─ .github/FUNDING.yml           Lien de don PayPal (bouton Sponsor sur GitHub)
+├─ LICENSE                       GNU GPL v3 ou ultérieure
 ├─ deployer.ps1                  Compilation et installation
 ├─ README.md
 └─ AGENTS.md
 ```
 
+## Installation depuis F-Droid
+
+L'application est préparée pour F-Droid : licence libre GPL-3.0-or-later, aucune
+dépendance propriétaire, aucun traqueur, métadonnées prêtes dans
+`fastlane/metadata/android/fr-FR/` et modèle de fiche dans
+`fdroid/metadata/fr.speedlimitwidget.yml`.
+
+La demande d'inclusion se fait publiquement sur le dépôt `fdroiddata` de F-Droid ; la
+procédure pas à pas, les points de conformité et les commandes de vérification sont
+décrits dans `fdroid/README.md`. Une fois la fiche publiée, l'installation se fait comme
+pour toute application F-Droid (dépôt officiel activé dans l'application F-Droid).
+
+En attendant la publication, l'APK de débogage se compile et s'installe avec
+`.\deployer.ps1`.
+
+## Soutenir le projet et contacter l'auteur
+
+- Écrire à l'auteur, signaler un bug ou proposer une amélioration :
+  `athenys.astro@gmail.com` (également accessible depuis la section « À propos » de
+  l'écran principal, avec des messages préremplis).
+- Faire un don via PayPal : <https://paypal.me/fabienpras> (don volontaire, au bénéfice
+  de Fabien Pras).
+- Signaler un problème ou consulter le code : <https://github.com/prasfabien-sudo/SpeedLimitWidget>.
+
 ## Données et licence
+
+Le code de l'application est distribué sous licence GNU General Public License
+version 3 ou ultérieure (voir `LICENSE`), © Fabien Pras.
 
 Les données de limitation de vitesse proviennent d'OpenStreetMap et sont utilisées
 sous licence ODbL : « © les contributeurs d'OpenStreetMap (ODbL) ».

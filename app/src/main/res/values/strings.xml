@@ -7,9 +7,8 @@
     <string name="version_format">Version %1$s (build %2$d)</string>
     <string name="start_monitoring">Démarrer le suivi</string>
     <string name="stop_monitoring">Arrêter le suivi</string>
-    <string name="start_and_open_osmand">Démarrer et ouvrir OsmAnd</string>
-    <string name="shortcut_osmand_short">OsmAnd + bulle</string>
-    <string name="shortcut_osmand_long">Démarrer le suivi et ouvrir OsmAnd</string>
+    <string name="shortcut_settings_short">Réglages</string>
+    <string name="shortcut_settings_long">Ouvrir les réglages</string>
     <string name="live_speed_format">Vitesse : %1$d km/h</string>
     <string name="live_speed_unknown">Vitesse : -- km/h</string>
     <string name="live_limit_format">Limite : %1$d km/h</string>
@@ -28,7 +27,7 @@
     <string name="feedback_test_button">Tester l\'alerte</string>
     <string name="settings_display">Affichage</string>
     <string name="setting_bubble">Bulle flottante</string>
-    <string name="bubble_description">Affiche la vitesse et la limite par-dessus OsmAnd et les autres applications pendant le suivi.</string>
+    <string name="bubble_description">Affiche la vitesse et la limite par-dessus les autres applications pendant le suivi. Le raccourci de l\'application affiche la bulle directement ; un appui sur la bulle ouvre les réglages.</string>
     <string name="bubble_permission_missing">Autorisation « Afficher par-dessus les autres applications » requise pour la bulle.</string>
     <string name="gauge_unit">km/h</string>
     <string name="gauge_no_value">--</string>
@@ -47,10 +46,7 @@
     <string name="diag_overlay_permission_missing">Bulle : autorisation « Afficher par-dessus les autres applications » manquante</string>
     <string name="diag_overlay_disabled">Bulle : désactivée</string>
     <string name="diag_overlay_waiting">Bulle : activée, s\'affiche au démarrage du suivi</string>
-    <string name="diag_overlay_active">Bulle : affichée par-dessus les autres applications (OsmAnd inclus)</string>
-    <string name="diag_osmand_installed">OsmAnd : installé</string>
-    <string name="diag_osmand_missing">OsmAnd : non installé</string>
-    <string name="diag_link_none">Liaison avec OsmAnd : aucune (la bulle est simplement dessinée par-dessus)</string>
+    <string name="diag_overlay_active">Bulle : affichée par-dessus les autres applications</string>
     <string name="settings_tiles">Tuiles OSM locales</string>
     <string name="tiles_hint">Les tuiles de limites sont téléchargées automatiquement autour de votre position (10 km) et complétées quand vous approchez de la limite de la zone.</string>
     <string name="tiles_status_none">Aucune tuile installée.</string>
@@ -95,6 +91,25 @@
     <string name="notification_text_unknown_format">%1$d km/h — limite inconnue</string>
     <string name="notification_text_stopped">À l\'arrêt</string>
     <string name="notification_text_no_speed">En attente du signal GPS</string>
+
+    <string name="settings_about">À propos</string>
+    <string name="about_author">Application conçue et développée bénévolement par Fabien Pras.</string>
+    <string name="about_contact">Écrire à l\'auteur</string>
+    <string name="about_report_bug">Signaler un bug</string>
+    <string name="about_suggest_improvement">Proposer une amélioration</string>
+    <string name="about_email_address" translatable="false">athenys.astro@gmail.com</string>
+    <string name="about_email_format">Adresse : %1$s (copiable en appui long)</string>
+    <string name="about_mail_subject">SpeedLimitWidget — retour utilisateur</string>
+    <string name="about_mail_body_format">Décrivez votre message :\n\n\n\nVersion de l\'application : %1$s (build %2$d)</string>
+    <string name="about_bug_subject">SpeedLimitWidget — signalement de bug</string>
+    <string name="about_bug_body_format">Décrivez le bug :\n\nÉtapes pour le reproduire :\n1. \n2. \n\nRésultat attendu :\n\nRésultat obtenu :\n\nVersion de l\'application : %1$s (build %2$d)</string>
+    <string name="about_improvement_subject">SpeedLimitWidget — proposition d\'évolution</string>
+    <string name="about_improvement_body_format">Décrivez votre idée d\'évolution :\n\n\n\nVersion de l\'application : %1$s (build %2$d)</string>
+    <string name="about_no_mail_app">Aucune application de messagerie installée. Adresse : %1$s</string>
+    <string name="about_donate">Faire un don PayPal</string>
+    <string name="about_donate_url" translatable="false">https://paypal.me/fabienpras</string>
+    <string name="about_donate_note">Don volontaire et sécurisé via PayPal, au bénéfice de Fabien Pras.</string>
+    <string name="about_no_browser">Aucun navigateur installé. Lien : %1$s</string>
 
     <string-array name="tolerance_options">
         <item>0 km/h</item>

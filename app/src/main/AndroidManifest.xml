@@ -12,11 +12,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <queries>
-        <package android:name="net.osmand.plus" />
-        <package android:name="net.osmand" />
-    </queries>
-
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -25,9 +20,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SpeedLimitWidget">
 
+        <!-- Raccourci du lanceur : affiche la bulle sans passer par l'ecran de reglages. -->
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".LauncherActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:noHistory="true"
+            android:theme="@style/Theme.SpeedLimitWidget.Transparent">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -36,6 +36,11 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Ecran de reglages : ouvert par la bulle, la notification ou le raccourci du lanceur. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true" />
 
         <service
             android:name=".SpeedMonitorService"
