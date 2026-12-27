@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tilesAutoSwitch: MaterialSwitch
     private lateinit var tilesWifiOnlySwitch: MaterialSwitch
     private lateinit var tilesStoppedLookupSwitch: MaterialSwitch
+    private lateinit var tilesInferDefaultsSwitch: MaterialSwitch
     private var updatingTileSwitches = false
     private var areasCache: List<TileArea> = emptyList()
     private var areasCacheStamp = -1L
@@ -109,6 +110,9 @@ class MainActivity : AppCompatActivity() {
         tilesAutoSwitch.setOnCheckedChangeListener { _, checked -> onTileAutoToggled(checked) }
         tilesWifiOnlySwitch.setOnCheckedChangeListener { _, checked -> onTileWifiOnlyToggled(checked) }
         tilesStoppedLookupSwitch.setOnCheckedChangeListener { _, checked -> onTileStoppedLookupToggled(checked) }
+        tilesInferDefaultsSwitch.setOnCheckedChangeListener { _, checked ->
+            onTileInferDefaultsToggled(checked)
+        }
         if (prefs.autoTileUpdate) {
             TileUpdateScheduler.schedule(this)
         }
@@ -159,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         tilesAutoSwitch = findViewById(R.id.tilesAutoSwitch)
         tilesWifiOnlySwitch = findViewById(R.id.tilesWifiOnlySwitch)
         tilesStoppedLookupSwitch = findViewById(R.id.tilesStoppedLookupSwitch)
+        tilesInferDefaultsSwitch = findViewById(R.id.tilesInferDefaultsSwitch)
     }
 
     private fun setupSpinners() {
@@ -342,8 +347,13 @@ class MainActivity : AppCompatActivity() {
             !RuntimePresentation.isStale(runtime, System.currentTimeMillis())
         if (hasFreshFix) {
             liveSpeedText.text = getString(R.string.live_speed_format, runtime.speedKmh)
-            liveLimitText.text = runtime.limitKmh?.let { getString(R.string.live_limit_format, it) }
-                ?: getString(R.string.live_limit_unknown)
+            liveLimitText.text = runtime.limitKmh?.let { limit ->
+                if (runtime.limitInferred) {
+                    getString(R.string.live_limit_default_format, limit)
+                } else {
+                    getString(R.string.live_limit_format, limit)
+                }
+            } ?: getString(R.string.live_limit_unknown)
         } else {
             liveSpeedText.setText(R.string.live_speed_unknown)
             liveLimitText.setText(R.string.live_limit_unknown)
@@ -458,6 +468,12 @@ class MainActivity : AppCompatActivity() {
         refreshState()
     }
 
+    private fun onTileInferDefaultsToggled(checked: Boolean) {
+        if (updatingTileSwitches) return
+        prefs.inferDefaultLimits = checked
+        refreshState()
+    }
+
     /** Affiche l etat des tuiles installees, la couverture de la zone et les actions disponibles. */
     private fun refreshTilesSection() {
         val count = TileStore.countTiles(this)
@@ -517,6 +533,7 @@ class MainActivity : AppCompatActivity() {
         tilesWifiOnlySwitch.isChecked = prefs.tileUpdateWifiOnly
         tilesWifiOnlySwitch.isEnabled = prefs.autoTileUpdate
         tilesStoppedLookupSwitch.isChecked = prefs.lookupLimitWhileStopped
+        tilesInferDefaultsSwitch.isChecked = prefs.inferDefaultLimits
         updatingTileSwitches = false
     }
 
@@ -563,7 +580,8 @@ class MainActivity : AppCompatActivity() {
             speedKmh = 0,
             limitKmh = null,
             overspeedKmh = 0,
-            lastUpdateMs = 0L
+            lastUpdateMs = 0L,
+            limitInferred = false
         )
     }
 

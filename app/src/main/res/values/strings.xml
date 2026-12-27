@@ -13,6 +13,7 @@
     <string name="live_speed_format">Vitesse : %1$d km/h</string>
     <string name="live_speed_unknown">Vitesse : -- km/h</string>
     <string name="live_limit_format">Limite : %1$d km/h</string>
+    <string name="live_limit_default_format">Limite : %1$d km/h (par défaut)</string>
     <string name="live_limit_unknown">Limite : inconnue</string>
     <string name="live_overspeed_format">Dépassement : +%1$d km/h</string>
     <string name="permissions_missing">Localisation précise requise pour le suivi.</string>
@@ -27,14 +28,16 @@
     <string name="feedback_test_button">Tester l\'alerte</string>
     <string name="settings_display">Affichage</string>
     <string name="setting_bubble">Bulle flottante</string>
-    <string name="bubble_description">Affiche l\'état, la vitesse et la limite par-dessus OsmAnd et les autres applications pendant le suivi.</string>
+    <string name="bubble_description">Affiche la vitesse et la limite par-dessus OsmAnd et les autres applications pendant le suivi.</string>
     <string name="bubble_permission_missing">Autorisation « Afficher par-dessus les autres applications » requise pour la bulle.</string>
     <string name="gauge_unit">km/h</string>
     <string name="gauge_no_value">--</string>
     <string name="gauge_description_no_speed">Vitesse en attente</string>
     <string name="gauge_description_speed">Vitesse %1$d km/h</string>
     <string name="gauge_description_speed_limit">Vitesse %1$d km/h, limite %2$d km/h</string>
+    <string name="gauge_description_speed_limit_default">Vitesse %1$d km/h, limite %2$d km/h par défaut</string>
     <string name="gauge_description_overspeed">Vitesse %1$d km/h, limite %2$d km/h, excès de %3$d km/h</string>
+    <string name="gauge_description_overspeed_default">Vitesse %1$d km/h, limite %2$d km/h par défaut, excès de %3$d km/h</string>
     <string name="settings_diagnostic">Diagnostic</string>
     <string name="diag_gps_stopped">GPS : suivi arrêté</string>
     <string name="diag_gps_waiting">GPS : en attente d\'un relevé</string>
@@ -62,6 +65,7 @@
     <string name="tiles_auto_update">Mise à jour automatique des tuiles</string>
     <string name="tiles_wifi_only">Télécharger les tuiles uniquement en Wi-Fi</string>
     <string name="tiles_lookup_stopped">Rechercher la limite même à l\'arrêt</string>
+    <string name="tiles_infer_defaults">Compléter avec les limites par défaut (50 / 80 / 130)</string>
     <string name="tiles_update_running">Mise à jour des tuiles en cours…</string>
     <string name="tiles_update_ok_format">Tuiles mises à jour : %1$d tuiles (%2$d routes)</string>
     <string name="tiles_already_up_to_date">Tuiles déjà à jour pour la position.</string>
@@ -79,11 +83,6 @@
     <string name="tiles_remove_confirm_message">Les limites de vitesse ne seront plus disponibles jusqu\'à une nouvelle installation.</string>
     <string name="tiles_remove_confirm_action">Retirer</string>
     <string name="tiles_remove_done">Tuiles retirées.</string>
-    <string name="state_overspeed">EXCÈS +%1$d</string>
-    <string name="state_unknown_limit">Limite inconnue</string>
-    <string name="state_stopped">À l\'arrêt</string>
-    <string name="state_waiting_gps">En attente du signal GPS</string>
-    <string name="state_not_monitoring">Suivi arrêté</string>
     <string name="cancel">Annuler</string>
     <string name="notification_channel_name">Suivi de vitesse</string>
     <string name="notification_channel_description">Notification permanente du suivi de vitesse</string>

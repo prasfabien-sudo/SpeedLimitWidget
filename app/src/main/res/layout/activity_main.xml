@@ -250,6 +250,13 @@
             android:layout_marginTop="4dp"
             android:text="@string/tiles_lookup_stopped" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/tilesInferDefaultsSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/tiles_infer_defaults" />
+
         <Button
             android:id="@+id/removeTilesButton"
             android:layout_width="match_parent"

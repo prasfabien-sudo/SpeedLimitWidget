@@ -12,7 +12,16 @@ class OverpassClientTest {
         val query = OverpassClient.buildQuery(BBox(2.2, 48.8, 2.4, 48.9))
         assertTrue(query.contains("way[" + "\"" + "highway" + "\"" + "][" + "\"" + "maxspeed" + "\"" + "](48.8,2.2,48.9,2.4)"))
         assertTrue(query.contains("(48.8,2.2,48.9,2.4)"))
+        assertTrue(query.contains("maxspeed:forward"))
+        assertTrue(query.contains("maxspeed:backward"))
+        assertTrue(query.contains("maxspeed:type"))
+        assertTrue(query.contains("source:maxspeed"))
+        assertTrue(query.contains("zone:maxspeed"))
+        assertTrue(query.contains("zone:traffic"))
         assertTrue(query.contains("living_street"))
+        assertTrue(query.contains("way[\"highway\"=\"residential\"]"))
+        assertTrue(query.contains("way[\"highway\"=\"unclassified\"]"))
+        assertTrue(query.contains("way[\"highway\"=\"motorway\"]"))
         assertTrue(query.contains("out geom"))
     }
 
@@ -35,11 +44,14 @@ class OverpassClientTest {
             ]}
         """.trimIndent()
         val roads = OverpassClient.parseRoads(json)
-        assertEquals(2, roads.size)
-        assertEquals(listOf(20, 70), roads.map { it.limit }.sorted())
+        assertEquals(3, roads.size)
+        assertEquals(listOf(20, 70, 80), roads.map { it.limit }.sorted())
         val primary = roads.first { it.limit == 70 }
         assertEquals(2, primary.pts.size)
         assertFalse(primary.oneway)
+        assertFalse(primary.inferred)
+        val inferred = roads.first { it.limit == 80 }
+        assertTrue(inferred.inferred)
     }
 
     @Test(expected = OverpassClient.OverpassException::class)

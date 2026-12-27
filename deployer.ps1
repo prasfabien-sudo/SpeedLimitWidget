@@ -48,7 +48,7 @@ $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $buildLog = Join-Path $projectRoot 'deployer-build.log'
 
 function Get-DefaultApkPath {
-    return Join-Path $projectRoot 'app\build\outputs\apk\debug\app-debug.apk'
+    return Join-Path $projectRoot 'app\build\outputs\apk\debug\SpeedLimitWidget.apk'
 }
 
 function Resolve-Adb {

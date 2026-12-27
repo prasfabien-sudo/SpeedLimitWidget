@@ -9,7 +9,19 @@ export const DEFAULT_OVERPASS_URLS = [
 
 function buildQuery([minLon, minLat, maxLon, maxLat]) {
     const bbox = `${minLat},${minLon},${maxLat},${maxLon}`
-    return `[out:json][timeout:180];\n(\n  way["highway"]["maxspeed"](${bbox});\n  way["highway"="living_street"](${bbox});\n);\nout geom;`
+    return `[out:json][timeout:180];\n(\n` +
+        `  way["highway"]["maxspeed"](${bbox});\n` +
+        `  way["highway"]["maxspeed:forward"](${bbox});\n` +
+        `  way["highway"]["maxspeed:backward"](${bbox});\n` +
+        `  way["highway"]["maxspeed:type"](${bbox});\n` +
+        `  way["highway"]["source:maxspeed"](${bbox});\n` +
+        `  way["highway"]["zone:maxspeed"](${bbox});\n` +
+        `  way["highway"]["zone:traffic"](${bbox});\n` +
+        `  way["highway"="living_street"](${bbox});\n` +
+        `  way["highway"="residential"](${bbox});\n` +
+        `  way["highway"="unclassified"](${bbox});\n` +
+        `  way["highway"="motorway"](${bbox});\n` +
+        `);\nout geom;`
 }
 
 export function expandAround(lat, lon, radiusKm) {

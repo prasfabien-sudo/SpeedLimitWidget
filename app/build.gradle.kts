@@ -1,3 +1,4 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -13,8 +14,8 @@ android {
         applicationId = "fr.speedlimitwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.8.0"
+        versionCode = 17
+        versionName = "0.8.2"
     }
 
     buildFeatures {
@@ -34,6 +35,16 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// Nom explicite de l'APK produit (deployer.ps1 et README attendent SpeedLimitWidget.apk).
+androidComponents {
+    onVariants { variant ->
+        val suffix = if (variant.buildType == "release") "-release" else ""
+        variant.outputs.forEach { output ->
+            (output as? VariantOutputImpl)?.outputFileName?.set("SpeedLimitWidget$suffix.apk")
+        }
     }
 }
 

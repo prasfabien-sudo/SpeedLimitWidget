@@ -10,30 +10,56 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 
+/** Limite legale trouvee pour une position ; [inferred] signale une limite deduite (defaut legal). */
+data class LimitResult(val limitKmh: Int, val inferred: Boolean = false)
+
 /** Fournit la limite legale (km/h) pour une position, ou null si elle est inconnue. */
 interface LimitProvider {
-    fun limitFor(lat: Double, lon: Double, bearingDeg: Double?): Int?
+    fun limitFor(lat: Double, lon: Double, bearingDeg: Double?): LimitResult?
 }
 
 /**
  * Recherche la limite dans des tuiles JSON locales (grille de 0,05 degre).
  *
  * Format : <tilesDir>/tile_<x>_<y>.json
- * { "v": 1, "roads": [ { "limit": 50, "oneway": false, "pts": [[lat, lon], ...] } ] }
+ * { "v": 2, "roads": [ { "limit": 50, "oneway": false, "pts": [[lat, lon], ...],
+ *   "fwd": 30, "bwd": 50, "inferred": true } ] }
+ *
+ * Les champs "fwd", "bwd" et "inferred" sont facultatifs : le format v1 reste lisible.
+ *
+ * La recherche suit un ordre de priorite, du plus fiable au moins fiable :
+ * 1. route explicite, sens de circulation respecte, dans [maxDistanceMeters] ;
+ * 2. route explicite, sans contrainte de sens (cap GPS bruite ou sens errone), meme rayon ;
+ * 3. route explicite, sans contrainte de sens, dans [wideSearchMeters] (derive du GPS) ;
+ * 4. route dont la limite est deduite du code de la route, si [allowInferred] l'autorise.
  */
 class TileLimitProvider(
     private val tilesDir: File,
-    private val maxDistanceMeters: Double = 25.0
+    private val maxDistanceMeters: Double = 25.0,
+    private val wideSearchMeters: Double = 50.0,
+    private val allowInferred: () -> Boolean = { true }
 ) : LimitProvider {
 
     private data class LatLon(val lat: Double, val lon: Double)
-    private data class Road(val limit: Int, val oneway: Boolean, val points: List<LatLon>)
-    private data class SegmentMatch(val distance: Double, val limit: Int)
+    private data class Road(
+        val limit: Int,
+        val oneway: Boolean,
+        val points: List<LatLon>,
+        val forwardLimit: Int? = null,
+        val backwardLimit: Int? = null,
+        val inferred: Boolean = false
+    )
+    private data class SegmentMatch(
+        val distance: Double,
+        val limit: Int,
+        val inferred: Boolean,
+        val respectsDirection: Boolean
+    )
 
     private val cache = HashMap<String, List<Road>>()
     private var cacheGeneration = generation
 
-    override fun limitFor(lat: Double, lon: Double, bearingDeg: Double?): Int? {
+    override fun limitFor(lat: Double, lon: Double, bearingDeg: Double?): LimitResult? {
         if (cacheGeneration != generation) {
             cache.clear()
             cacheGeneration = generation
@@ -42,22 +68,43 @@ class TileLimitProvider(
         val tileX = floor(lon / TILE_SIZE_DEG).toInt()
         val tileY = floor(lat / TILE_SIZE_DEG).toInt()
 
-        var best: SegmentMatch? = null
+        var explicitDirected: SegmentMatch? = null
+        var explicitAny: SegmentMatch? = null
+        var inferredAny: SegmentMatch? = null
         for (dx in -1..1) {
             for (dy in -1..1) {
                 val roads = loadTile(tileX + dx, tileY + dy)
                 for (road in roads) {
                     for (index in 0 until road.points.size - 1) {
-                        val match = matchSegment(lat, lon, bearingDeg, road.points[index], road.points[index + 1], road)
-                        if (match != null && (best == null || match.distance < best.distance)) {
-                            best = match
+                        val match = matchSegment(
+                            lat,
+                            lon,
+                            bearingDeg,
+                            road.points[index],
+                            road.points[index + 1],
+                            road
+                        ) ?: continue
+                        if (match.inferred) {
+                            inferredAny = nearest(inferredAny, match)
+                        } else {
+                            explicitAny = nearest(explicitAny, match)
+                            if (match.respectsDirection) explicitDirected = nearest(explicitDirected, match)
                         }
                     }
                 }
             }
         }
-        return best?.limit
+
+        val chosen = explicitDirected?.takeIf { it.distance <= maxDistanceMeters }
+            ?: explicitAny?.takeIf { it.distance <= maxDistanceMeters }
+            ?: explicitAny?.takeIf { it.distance <= wideSearchMeters }
+            ?: inferredAny?.takeIf { allowInferred() && it.distance <= wideSearchMeters }
+            ?: return null
+        return LimitResult(chosen.limit, chosen.inferred)
     }
+
+    private fun nearest(current: SegmentMatch?, candidate: SegmentMatch): SegmentMatch =
+        if (current == null || candidate.distance < current.distance) candidate else current
 
     private fun matchSegment(
         lat: Double,
@@ -83,13 +130,17 @@ class TileLimitProvider(
 
         val t = max(0.0, kotlin.math.min(1.0, -(x1 * segDx + y1 * segDy) / segLenSq))
         val distance = hypot(x1 + t * segDx, y1 + t * segDy)
-        if (distance > maxDistanceMeters) return null
+        if (distance > wideSearchMeters) return null
 
-        if (bearingDeg != null && road.oneway) {
-            val segmentBearing = Math.toDegrees(atan2(segDx, segDy))
-            if (angleDiff(bearingDeg, segmentBearing) > 90.0) return null
+        val segmentBearing = Math.toDegrees(atan2(segDx, segDy))
+        val alignedForward = bearingDeg == null || angleDiff(bearingDeg, segmentBearing) <= 90.0
+        val respectsDirection = bearingDeg == null || !road.oneway || alignedForward
+        val limit = when {
+            !respectsDirection -> road.limit
+            alignedForward -> road.forwardLimit ?: road.limit
+            else -> road.backwardLimit ?: road.limit
         }
-        return SegmentMatch(distance, road.limit)
+        return SegmentMatch(distance, limit, road.inferred, respectsDirection)
     }
 
     private fun angleDiff(a: Double, b: Double): Double {
@@ -120,6 +171,9 @@ class TileLimitProvider(
                 val limit = obj.optInt("limit", 0)
                 if (limit <= 0) continue
                 val oneway = obj.optBoolean("oneway", false)
+                val forward = obj.optInt("fwd", 0).takeIf { it > 0 }
+                val backward = obj.optInt("bwd", 0).takeIf { it > 0 }
+                val inferred = obj.optBoolean("inferred", false)
                 val pts = obj.optJSONArray("pts") ?: continue
                 val points = ArrayList<LatLon>(pts.length())
                 for (j in 0 until pts.length()) {
@@ -129,7 +183,7 @@ class TileLimitProvider(
                     }
                 }
                 if (points.size >= 2) {
-                    result.add(Road(limit, oneway, points))
+                    result.add(Road(limit, oneway, points, forward, backward, inferred))
                 }
             }
             result

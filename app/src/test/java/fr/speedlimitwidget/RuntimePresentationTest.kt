@@ -14,8 +14,9 @@ class RuntimePresentationTest {
         speedKmh: Int = 48,
         limitKmh: Int? = 50,
         overspeedKmh: Int = 0,
-        lastUpdateMs: Long = NOW - 1000L
-    ) = RuntimeState(monitoring, state, speedKmh, limitKmh, overspeedKmh, lastUpdateMs)
+        lastUpdateMs: Long = NOW - 1000L,
+        limitInferred: Boolean = false
+    ) = RuntimeState(monitoring, state, speedKmh, limitKmh, overspeedKmh, lastUpdateMs, limitInferred)
 
     @Test
     fun suiviArreteToujoursNonSuivi() {
@@ -70,6 +71,12 @@ class RuntimePresentationTest {
     fun detailVitesseEtLimiteQuandLimiteConnue() {
         val r = runtime(speedKmh = 48, limitKmh = 50)
         assertEquals(SpeedDetail.SpeedAndLimit(48, 50), RuntimePresentation.detail(r, NOW))
+    }
+
+    @Test
+    fun detailSignaleUneLimiteDeduite() {
+        val r = runtime(speedKmh = 48, limitKmh = 50, limitInferred = true)
+        assertEquals(SpeedDetail.SpeedAndLimit(48, 50, true), RuntimePresentation.detail(r, NOW))
     }
 
     @Test

@@ -8,13 +8,22 @@ proviennent d OpenStreetMap (licence ODbL).
 ## Format produit
 
 - `tile_<x>_<y>.json` : grille de 0,05 degre (`x = floor(lon / 0,05)`, `y = floor(lat / 0,05)`),
-  contenu `{"v":1,"roads":[{"limit":50,"oneway":false,"pts":[[lat,lon],...]}]}`.
+  contenu `{"v":2,"roads":[{"limit":50,"oneway":false,"pts":[[lat,lon],...]}]}` ; champs
+  facultatifs `fwd` / `bwd` (limites par sens) et `inferred` (limite deduite du code de la
+  route). Le format v1 reste lisible par l application.
 - `manifest.json` : version, date de generation, nombre de tuiles et de routes, emprise,
   attribution ODbL.
 
-Seules les routes praticables par une voiture avec une limite explicite dans OSM sont
-retenues (plus `living_street` sans `maxspeed`, traitee a 20 km/h). Aucune limite n est
-inventee : hors de ces routes l application indique « Limite inconnue ».
+Routes retenues : routes praticables par une voiture avec une limite explicite dans OSM
+(`maxspeed`, `maxspeed:forward` / `maxspeed:backward`, `maxspeed:type`, `source:maxspeed`,
+`zone:maxspeed`, `zone:traffic`, plus `living_street` a 20 km/h). A defaut, les routes
+`motorway`, `residential` et `unclassified` recoivent une limite deduite du code de la
+route francais (130 / 50 en zone urbaine / 80 hors zone urbaine, marquee `inferred`). Les
+autres classes sans limite explicite sont ignorees : l application indique alors « Limite
+inconnue ». L archive publiee mensuellement par `.github/workflows/data.yml` ne
+selectionne que les routes portant un tag de limite (les routes locales sans limite y sont
+absentes) ; l application, elle, telecharge aussi `residential`, `unclassified` et
+`motorway` pour appliquer les limites par defaut.
 
 ## Utilisation
 

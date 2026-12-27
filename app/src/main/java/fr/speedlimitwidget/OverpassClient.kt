@@ -49,7 +49,16 @@ internal object OverpassClient {
         val raw = "${bbox.minLat},${bbox.minLon},${bbox.maxLat},${bbox.maxLon}"
         return "[out:json][timeout:180];\n(\n" +
             "  way[\"highway\"][\"maxspeed\"]($raw);\n" +
+            "  way[\"highway\"][\"maxspeed:forward\"]($raw);\n" +
+            "  way[\"highway\"][\"maxspeed:backward\"]($raw);\n" +
+            "  way[\"highway\"][\"maxspeed:type\"]($raw);\n" +
+            "  way[\"highway\"][\"source:maxspeed\"]($raw);\n" +
+            "  way[\"highway\"][\"zone:maxspeed\"]($raw);\n" +
+            "  way[\"highway\"][\"zone:traffic\"]($raw);\n" +
             "  way[\"highway\"=\"living_street\"]($raw);\n" +
+            "  way[\"highway\"=\"residential\"]($raw);\n" +
+            "  way[\"highway\"=\"unclassified\"]($raw);\n" +
+            "  way[\"highway\"=\"motorway\"]($raw);\n" +
             ");\nout geom;"
     }
 

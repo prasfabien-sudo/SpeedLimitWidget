@@ -8,7 +8,9 @@ data class RuntimeState(
     val speedKmh: Int = 0,
     val limitKmh: Int? = null,
     val overspeedKmh: Int = 0,
-    val lastUpdateMs: Long = 0L
+    val lastUpdateMs: Long = 0L,
+    /** Vrai quand la limite affichee est deduite du code de la route (defaut legal). */
+    val limitInferred: Boolean = false
 )
 
 /** Retour declenche en cas d'exces de vitesse : son, vibration ou les deux. */
@@ -48,6 +50,11 @@ class Prefs(context: Context) {
     var lookupLimitWhileStopped: Boolean
         get() = prefs.getBoolean(KEY_LOOKUP_WHILE_STOPPED, true)
         set(value) = prefs.edit().putBoolean(KEY_LOOKUP_WHILE_STOPPED, value).apply()
+
+    /** Complete les limites inconnues par les limites legales par defaut (France). */
+    var inferDefaultLimits: Boolean
+        get() = prefs.getBoolean(KEY_INFER_DEFAULT_LIMITS, true)
+        set(value) = prefs.edit().putBoolean(KEY_INFER_DEFAULT_LIMITS, value).apply()
 
     var bubbleEnabled: Boolean
         get() = prefs.getBoolean(KEY_BUBBLE_ENABLED, false)
@@ -118,7 +125,8 @@ class Prefs(context: Context) {
         speedKmh: Int,
         limitKmh: Int?,
         overspeedKmh: Int,
-        lastUpdateMs: Long
+        lastUpdateMs: Long,
+        limitInferred: Boolean = false
     ) {
         prefs.edit()
             .putBoolean(KEY_MONITORING, monitoring)
@@ -127,6 +135,7 @@ class Prefs(context: Context) {
             .putInt(KEY_LIMIT, limitKmh ?: NO_LIMIT)
             .putInt(KEY_OVERSPEED, overspeedKmh)
             .putLong(KEY_LAST_UPDATE, lastUpdateMs)
+            .putBoolean(KEY_LIMIT_INFERRED, limitInferred)
             .apply()
     }
 
@@ -140,7 +149,8 @@ class Prefs(context: Context) {
             speedKmh = prefs.getInt(KEY_SPEED, 0),
             limitKmh = if (limit == NO_LIMIT) null else limit,
             overspeedKmh = prefs.getInt(KEY_OVERSPEED, 0),
-            lastUpdateMs = prefs.getLong(KEY_LAST_UPDATE, 0L)
+            lastUpdateMs = prefs.getLong(KEY_LAST_UPDATE, 0L),
+            limitInferred = prefs.getBoolean(KEY_LIMIT_INFERRED, false)
         )
     }
 
@@ -160,6 +170,7 @@ class Prefs(context: Context) {
         private const val KEY_REMINDER = "reminder_interval_sec"
         private const val KEY_FEEDBACK = "alert_feedback"
         private const val KEY_LOOKUP_WHILE_STOPPED = "lookup_while_stopped"
+        private const val KEY_INFER_DEFAULT_LIMITS = "infer_default_limits"
         private const val KEY_BUBBLE_ENABLED = "bubble_enabled"
         private const val KEY_BUBBLE_X = "bubble_x"
         private const val KEY_BUBBLE_Y = "bubble_y"
@@ -169,6 +180,7 @@ class Prefs(context: Context) {
         private const val KEY_LIMIT = "runtime_limit_kmh"
         private const val KEY_OVERSPEED = "runtime_overspeed_kmh"
         private const val KEY_LAST_UPDATE = "runtime_last_update_ms"
+        private const val KEY_LIMIT_INFERRED = "runtime_limit_inferred"
         private const val KEY_TILE_AUTO_UPDATE = "tile_auto_update"
         private const val KEY_TILE_WIFI_ONLY = "tile_wifi_only"
         private const val KEY_OVERPASS_ENDPOINTS = "overpass_endpoints"

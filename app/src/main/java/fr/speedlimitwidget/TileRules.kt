@@ -10,7 +10,14 @@ import kotlin.math.max
 internal data class GeoPoint(val lat: Double, val lon: Double)
 
 /** Route au format stocke dans les tuiles. */
-internal data class TileRoad(val limit: Int, val oneway: Boolean, val pts: List<GeoPoint>)
+internal data class TileRoad(
+    val limit: Int,
+    val oneway: Boolean,
+    val pts: List<GeoPoint>,
+    val forwardLimit: Int? = null,
+    val backwardLimit: Int? = null,
+    val inferred: Boolean = false
+)
 
 /**
  * Regles de transformation OSM vers tuiles, alignees sur le pipeline (pipeline/lib).
@@ -34,8 +41,25 @@ internal object TileRules {
         "fr:hors_agglomeration" to 80,
         "fr:motorway" to 130,
         "fr:zone30" to 30,
-        "zone30" to 30
+        "fr:zone20" to 20,
+        "zone30" to 30,
+        "zone20" to 20
     )
+
+    /** Tags OSM portant une limite explicite, essayes dans cet ordre. */
+    private val LIMIT_TAGS = listOf(
+        "maxspeed",
+        "maxspeed:type",
+        "source:maxspeed",
+        "zone:maxspeed",
+        "zone:traffic"
+    )
+
+    /** Tags de contexte essayes pour reconnaitre une zone urbaine. */
+    private val CONTEXT_TAGS = listOf("zone:traffic", "source:maxspeed", "maxspeed:type", "zone:maxspeed")
+
+    private val SIDEWALKS = setOf("yes", "both", "left", "right", "separate")
+    private val URBAN_ABUTTERS = setOf("residential", "retail", "commercial")
 
     private val SPACES = Regex("""\s+""")
     private val MPH = Regex("""^(\d{1,3}(?:\.\d+)?) mph$""")
@@ -69,6 +93,37 @@ internal object TileRules {
     fun isDrivableHighway(highway: String?): Boolean =
         DRIVABLE_HIGHWAYS.contains(highway?.trim()?.lowercase() ?: "")
 
+    /** Limite explicite lue dans les tags OSM, ou null si aucun tag ne la donne. */
+    fun explicitLimit(tags: Map<String, String>): Int? {
+        for (key in LIMIT_TAGS) {
+            parseMaxspeed(tags[key])?.let { return it }
+        }
+        return null
+    }
+
+    /** Vrai si les tags indiquent une zone urbaine (agglomeration) sans valeur de limite. */
+    fun looksUrban(tags: Map<String, String>): Boolean {
+        if (tags["lit"]?.trim()?.lowercase() == "yes") return true
+        if (SIDEWALKS.contains(tags["sidewalk"]?.trim()?.lowercase() ?: "")) return true
+        if (URBAN_ABUTTERS.contains(tags["abutters"]?.trim()?.lowercase() ?: "")) return true
+        for (key in CONTEXT_TAGS) {
+            val value = tags[key]?.trim()?.lowercase() ?: continue
+            if (value.contains("urban") || value.contains("agglomeration")) return true
+        }
+        return false
+    }
+
+    /**
+     * Limite deduite du code de la route francais quand aucun tag ne la donne : autoroute 130,
+     * voirie locale urbaine 50 (indices urbains) ou rurale 80. Les autres classes restent
+     * inconnues (sections a 90, voies privees, bretelles).
+     */
+    fun inferLimit(highway: String, tags: Map<String, String>): Int? = when (highway) {
+        "motorway" -> 130
+        "residential", "unclassified" -> if (looksUrban(tags)) 50 else 80
+        else -> null
+    }
+
     /** Construit une route de tuile a partir des tags OSM et d un trace ; null si inexploitable. */
     fun roadFromTags(tags: Map<String, String>, points: List<GeoPoint>): TileRoad? {
         if (points.size < 2) return null
@@ -76,9 +131,15 @@ internal object TileRules {
         val highway = tags["highway"]?.trim()?.lowercase() ?: return null
         if (!isDrivableHighway(highway)) return null
 
-        var limit = parseMaxspeed(tags["maxspeed"])
-        if (limit == null && highway == "living_street") limit = 20
-        if (limit == null) return null
+        val general = explicitLimit(tags) ?: if (highway == "living_street") 20 else null
+        val forward = parseMaxspeed(tags["maxspeed:forward"])
+        val backward = parseMaxspeed(tags["maxspeed:backward"])
+        var inferred = false
+        var limit = general ?: forward ?: backward
+        if (limit == null) {
+            limit = inferLimit(highway, tags) ?: return null
+            inferred = true
+        }
 
         val parsed = parseOneway(tags["oneway"])
         var oneway = parsed.first
@@ -89,7 +150,9 @@ internal object TileRules {
 
         val ordered = if (reverse) points.reversed() else points
         val rounded = ordered.map { point -> GeoPoint(round6(point.lat), round6(point.lon)) }
-        return TileRoad(limit, oneway, rounded)
+        val forwardLimit = if (reverse) backward else forward
+        val backwardLimit = if (reverse) forward else backward
+        return TileRoad(limit, oneway, rounded, forwardLimit, backwardLimit, inferred)
     }
 
     private fun round6(value: Double): Double = Math.round(value * 1_000_000.0) / 1_000_000.0
@@ -140,15 +203,18 @@ internal object TileRules {
         return grouped
     }
 
-    /** Contenu JSON d une tuile au format attendu par TileLimitProvider. */
+    /** Contenu JSON d une tuile au format attendu par TileLimitProvider (version 2). */
     fun buildTileJson(roads: List<TileRoad>): String {
         val root = JSONObject()
-        root.put("v", 1)
+        root.put("v", 2)
         val roadsArray = JSONArray()
         for (road in roads) {
             val obj = JSONObject()
             obj.put("limit", road.limit)
             obj.put("oneway", road.oneway)
+            road.forwardLimit?.let { obj.put("fwd", it) }
+            road.backwardLimit?.let { obj.put("bwd", it) }
+            if (road.inferred) obj.put("inferred", true)
             val ptsArray = JSONArray()
             for (point in road.pts) {
                 ptsArray.put(JSONArray().put(point.lat).put(point.lon))

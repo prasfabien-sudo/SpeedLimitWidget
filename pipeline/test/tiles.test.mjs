@@ -26,7 +26,7 @@ test('tilesForRoad couvre les tuiles traversees', () => {
 test('buildTileJson assemble les routes au format attendu par l application', () => {
     const json = buildTileJson('{"limit":50,"oneway":false,"pts":[[48.85,2.35],[48.86,2.35]]}\n{"limit":30,"oneway":true,"pts":[[48.85,2.36],[48.85,2.37]]}\n')
     const parsed = JSON.parse(json)
-    assert.equal(parsed.v, 1)
+    assert.equal(parsed.v, 2)
     assert.equal(parsed.roads.length, 2)
     assert.equal(parsed.roads[0].limit, 50)
     assert.equal(parsed.roads[1].oneway, true)

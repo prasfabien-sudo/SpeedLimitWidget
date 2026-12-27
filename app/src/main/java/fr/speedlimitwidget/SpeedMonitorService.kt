@@ -58,7 +58,10 @@ class SpeedMonitorService : Service(), LocationListener {
         super.onCreate()
         prefs = Prefs(this)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        limitProvider = TileLimitProvider(TileStore.tilesDir(this))
+        limitProvider = TileLimitProvider(
+            TileStore.tilesDir(this),
+            allowInferred = { prefs.inferDefaultLimits }
+        )
         bubble = BubbleOverlay(this)
         feedbackPlayer = AlertFeedbackPlayer(this)
         createNotificationChannel()
@@ -157,11 +160,12 @@ class SpeedMonitorService : Service(), LocationListener {
         val speedKmh = speedFrom(location, previous)
         val bearing = if (location.hasBearing()) location.bearing.toDouble() else null
         val moving = speedKmh != null && speedKmh >= STOP_SPEED_KMH
-        val limitKmh = if (moving || prefs.lookupLimitWhileStopped) {
+        val limitMatch = if (moving || prefs.lookupLimitWhileStopped) {
             limitProvider.limitFor(location.latitude, location.longitude, if (moving) bearing else null)
         } else {
             null
         }
+        val limitKmh = limitMatch?.limitKmh
 
         val decision = policy.evaluate(
             nowMs,
@@ -177,7 +181,8 @@ class SpeedMonitorService : Service(), LocationListener {
             decision.speedKmh,
             decision.limitKmh,
             decision.overspeedKmh,
-            System.currentTimeMillis()
+            System.currentTimeMillis(),
+            limitInferred = decision.limitKmh != null && limitMatch?.inferred == true
         )
         prefs.saveLastPosition(location.latitude, location.longitude)
         maybeUpdateZone(location.latitude, location.longitude)

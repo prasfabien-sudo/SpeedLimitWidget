@@ -43,5 +43,5 @@ export function tilesForRoad(points) {
 /** Assemble le contenu JSON d une tuile a partir des routes stockees une par ligne. */
 export function buildTileJson(ndjsonContent) {
     const lines = ndjsonContent.split('\n').filter((line) => line.length > 0)
-    return `{"v":1,"roads":[${lines.join(',')}]}`
+    return `{"v":2,"roads":[${lines.join(',')}]}`
 }

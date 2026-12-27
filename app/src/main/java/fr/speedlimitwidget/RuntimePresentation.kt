@@ -3,10 +3,14 @@ package fr.speedlimitwidget
 /** Etat affiche dans l'interface, derive de [RuntimeState] et de la fraicheur du dernier releve. */
 enum class DisplayState { NOT_MONITORING, WAITING_GPS, STOPPED, UNKNOWN_LIMIT, OK, OVERSPEED }
 
-/** Detail vitesse / limite affiche sous l'etat dans la bulle flottante. */
+/** Detail vitesse / limite affiche par la jauge de la bulle flottante. */
 sealed interface SpeedDetail {
     data class SpeedOnly(val speedKmh: Int) : SpeedDetail
-    data class SpeedAndLimit(val speedKmh: Int, val limitKmh: Int) : SpeedDetail
+    data class SpeedAndLimit(
+        val speedKmh: Int,
+        val limitKmh: Int,
+        val inferred: Boolean = false
+    ) : SpeedDetail
 }
 
 /**
@@ -38,7 +42,7 @@ internal object RuntimePresentation {
         if (state == DisplayState.NOT_MONITORING || state == DisplayState.WAITING_GPS) return null
         val limit = runtime.limitKmh
         return if (limit != null) {
-            SpeedDetail.SpeedAndLimit(runtime.speedKmh, limit)
+            SpeedDetail.SpeedAndLimit(runtime.speedKmh, limit, runtime.limitInferred)
         } else {
             SpeedDetail.SpeedOnly(runtime.speedKmh)
         }

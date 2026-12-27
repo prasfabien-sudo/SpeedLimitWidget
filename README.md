@@ -22,11 +22,10 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   « Affichage » de l'écran principal, autorisation « Afficher par-dessus les autres
   applications », position mémorisée) : jauge circulaire compacte inspirée d'un compteur
   (cadran sombre à graduations, vitesse au centre, mention « km/h » et pastille de limite
-  blanche cerclée de rouge en haut à droite, arc coloré selon l'état), complétée par une
-  pastille d'état. Elle se rafraîchit seule, se recrée si le système retire sa fenêtre et
-  passe en « En attente du signal GPS » quand les relevés s'arrêtent. En état normal elle
-  n'affiche aucun libellé « OK » (la jauge verte suffit) : seuls les états porteurs
-  d'information (excès, limite inconnue, arrêt, attente GPS) sont libellés. C'est une
+  blanche en haut à droite, arc coloré selon l'état). Aucun texte d'état n'est affiché :
+  l'état se lit aux couleurs de la jauge (nombre et arc rouges en excès, arc orange quand
+  la limite est inconnue, gris à l'arrêt, vitesse « -- » en attente du signal GPS). Elle
+  se rafraîchit seule et se recrée si le système retire sa fenêtre. C'est une
   superposition indépendante : aucune donnée n'est échangée avec OsmAnd. L'écran principal
   comporte un bloc « Diagnostic » (âge du relevé GPS, tuiles OSM locales installées, état
   de la bulle, présence d'OsmAnd sur l'appareil) pour distinguer un manque de couverture
@@ -37,11 +36,15 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   Tuiles OSM téléchargées automatiquement par zone autour de la position (rayon 10 km,
   rechargement quand la position approche à 2 km de la limite couverte) : requêtes
   Overpass à l'exécution avec miroirs et temporisation, fusion des tuiles dans le
-  stockage privé. Mise à jour manuelle (bouton « Mettre à jour les tuiles maintenant »,
+  stockage privé. Limites lues dans `maxspeed`, `maxspeed:forward` / `maxspeed:backward`
+  (limites par sens), `maxspeed:type`, `source:maxspeed`, `zone:maxspeed` et
+  `zone:traffic` ; à défaut, limites par défaut françaises déduites (autoroute 130,
+  voirie locale urbaine 50 ou rurale 80), réglage « Compléter avec les limites par
+  défaut ». Mise à jour manuelle (bouton « Mettre à jour les tuiles maintenant »,
   indicateur de chargement dans le bouton), vérification périodique quotidienne
   (WorkManager) et réglages (mise à jour automatique, Wi-Fi uniquement, recherche de la
-  limite même à l'arrêt). Le Diagnostic indique le nombre de tuiles, la couverture de la
-  zone et la date de mise à jour.
+  limite même à l'arrêt, limites par défaut). Le Diagnostic indique le nombre de tuiles,
+  la couverture de la zone et la date de mise à jour.
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus
@@ -60,7 +63,7 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 - Bulle flottante optionnelle par-dessus les autres applications (OsmAnd inclus),
   déplaçable, activable dans l'écran principal ; elle nécessite l'autorisation système
   « Afficher par-dessus les autres applications ». C'est une jauge circulaire (vitesse,
-  « km/h », pastille de limite et pastille d'état) ; c'est une superposition indépendante,
+  « km/h » et pastille de limite) sans texte d'état ; c'est une superposition indépendante,
   sans communication avec OsmAnd.
 - Aucun émoji dans l'interface, icônes vectorielles locales uniquement.
 
@@ -74,7 +77,8 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
 ## Compiler et installer
 
 Le script `deployer.ps1` compile l'APK de débogage puis l'installe sur l'appareil
-Android détecté (mobile ou émulateur) :
+Android détecté (mobile ou émulateur). L'APK est produit sous
+`app\build\outputs\apk\debug\SpeedLimitWidget.apk` :
 
 ```powershell
 .\deployer.ps1
@@ -90,7 +94,7 @@ Android détecté (mobile ou émulateur) :
 | `.\deployer.ps1 -Diagnose` | Diagnostic lecture seule (SDK, ADB, appareils, APK, Java) |
 
 Paramètres complémentaires : `-SdkPath "C:\chemin\vers\Android\Sdk"` et
-`-ApkPath "C:\chemin\vers\app-debug.apk"`.
+`-ApkPath "C:\chemin\vers\SpeedLimitWidget.apk"`.
 
 La compilation est journalisée dans `deployer-build.log`.
 
@@ -100,31 +104,49 @@ Les limites de vitesse proviennent de tuiles JSON (grille de 0,05°) issues d'Op
 (ODbL). L'application télécharge automatiquement les tuiles autour de la position :
 
 - au premier relevé GPS, ou quand la position approche à moins de 2 km de la limite de la
-  zone déjà couverte, une requête Overpass récupère les routes limitées dans un rayon de
+  zone déjà couverte, une requête Overpass récupère les routes concernées dans un rayon de
   10 km autour de la position ;
 - seules les tuiles manquantes sont ajoutées, les zones déjà acquises sont conservées ;
 - une zone de plus de 30 jours est rafraîchie lors de la vérification périodique
   quotidienne ou de la mise à jour manuelle.
+
+Limites exploitées : `maxspeed`, `maxspeed:forward` / `maxspeed:backward` (limites par
+sens, stockées à part dans la tuile), `maxspeed:type`, `source:maxspeed`,
+`zone:maxspeed`, `zone:traffic` (codes `FR:urban` 50, `FR:rural` 80, `FR:motorway` 130,
+`FR:zone30` 30, `FR:zone20` 20, `walk` 20) et `living_street` à 20 km/h. Lorsque la limite
+reste inconnue, elle est complétée par la limite légale par défaut française : autoroute
+130 km/h, `residential` / `unclassified` 50 km/h en zone urbaine (éclairage public,
+trottoir, riverains ou tag `*:urban`) et 80 km/h hors zone urbaine. Ces limites déduites
+sont marquées dans la tuile et signalées dans l'interface (anneau orange sur le panneau de
+limite, mention « (par défaut) » dans l'écran principal) ; les autres classes de routes
+(`service`, `tertiary`, `secondary`, `primary`, `trunk`, `motorway_link`) restent
+« inconnues » car leurs valeurs par défaut sont trop variables.
 
 Mises à jour : bouton « Mettre à jour les tuiles maintenant » dans la section « Tuiles OSM
 locales » (utilise la dernière position connue ou en acquiert une ponctuellement ; un
 indicateur de chargement s'affiche dans le bouton pendant le téléchargement), vérification
 périodique quotidienne (WorkManager) ; réglages « Mise à jour automatique des tuiles »,
 « Télécharger les tuiles uniquement en Wi-Fi » (par défaut : réseau mobile autorisé,
-quelques centaines de Ko par zone) et « Rechercher la limite même à l'arrêt » (activé par
-défaut : la limite est cherchée aussi sous 5 km/h). Les serveurs Overpass par défaut sont
-`overpass.openstreetmap.fr`, `overpass-api.de`, `overpass.kumi.systems` puis
-`maps.mail.ru`, essayés successivement en cas d'erreur ou de réponse inexploitable. Une
-réponse trop volumineuse (plus de 8 Mo) est lue en flux borné et l'emprise est alors
-découpée automatiquement en quartiers, avec un budget maximal de 64 requêtes par mise à
-jour.
+quelques centaines de Ko à quelques Mo par zone depuis l'ajout des routes locales sans
+limite explicite), « Rechercher la limite même à l'arrêt » (activé par défaut : la limite
+est cherchée aussi sous 5 km/h) et « Compléter avec les limites par défaut (50 / 80 / 130) »
+(activé par défaut). Les serveurs Overpass par défaut sont `overpass.openstreetmap.fr`,
+`overpass-api.de`, `overpass.kumi.systems` puis `maps.mail.ru`, essayés successivement en
+cas d'erreur ou de réponse inexploitable. Une réponse trop volumineuse (plus de 8 Mo) est
+lue en flux borné et l'emprise est alors découpée automatiquement en quartiers, avec un
+budget maximal de 64 requêtes par mise à jour.
+
+La recherche de la limite pour la position courante suit un ordre de priorité : route
+explicite dans le sens de circulation (25 m), route explicite sans contrainte de sens
+(25 m), route explicite jusqu'à 50 m, puis limite déduite si le réglage est actif.
 
 L'attribution « © les contributeurs d'OpenStreetMap (ODbL) » est affichée dans
 l'application. Le pipeline Node.js (`pipeline/`, `pipeline/README.md`) reste un outil de
-développement et de test (génération d'une archive complète pour inspection).
+développement et de test (génération d'une archive complète pour inspection) et applique
+les mêmes règles de sélection et de déduction.
 
-Seules les routes portant une limite explicite dans OpenStreetMap sont présentes (plus
-`living_street` à 20 km/h) ; ailleurs, la limite reste « inconnue ».
+Les routes sans aucun tag de limite et hors des classes couvertes par les limites par
+défaut restent « inconnues ».
 
 ## Structure du projet
 
