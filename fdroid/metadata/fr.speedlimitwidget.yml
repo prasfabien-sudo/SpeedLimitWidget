@@ -28,7 +28,7 @@ UpdateCheckMode: None
 Builds:
   - versionName: 0.9.0
     versionCode: 19
-    commit: RENSEIGNER_LE_SHA_DU_COMMIT
+    commit: 4655860d44e12521efd0eae686f81769ad142a8f
     subdir: app
     gradle:
       - yes
