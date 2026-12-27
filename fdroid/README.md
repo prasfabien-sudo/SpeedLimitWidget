@@ -133,6 +133,21 @@ mainteneur de lancer la CI. Texte à poster :
 > request template. Could a maintainer please trigger the CI for this merge request?
 > Thanks.
 
+Une fois l'identité vérifiée (page GitLab « Verify your identity »), une nouvelle pipeline
+s'exécute normalement, mais GitLab ne relance pas celle qui a échoué : il n'y a pas de bouton
+« Retry » sur une pipeline sans job. Pousser un commit sur la branche
+`add-fr.speedlimitwidget` déclenche une nouvelle pipeline de merge request :
+
+```powershell
+git -C C:\Loisirs\fdroiddata commit --amend --no-edit --date=now
+git -C C:\Loisirs\fdroiddata push --force-with-lease origin add-fr.speedlimitwidget
+```
+
+Ne pas utiliser « Run pipeline » : les règles de `.gitlab-ci.yml` de `fdroiddata` réservent les
+jobs aux pipelines de merge request quand une merge request est ouverte
+(`$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS`), un pipeline de branche lancé à la main reste
+donc sans job.
+
 ### La merge request reste au statut « failed »
 
 Tant qu'un mainteneur n'a pas relancé la CI, la merge request garde une croix rouge : c'est le pipeline
@@ -143,6 +158,8 @@ Pour vérifier qu'aucun job n'a été créé :
 Le commentaire de demande de relance ci-dessus suffit à ce stade : la balle est dans le camp des
 mainteneurs. Un second commentaire courtois, une fois la forme de la fiche vérifiée (voir ci-dessous),
 et une demande sur le salon Matrix `#fdroid:f-droid.org` ou IRC `#fdroid` accélèrent la relance.
+Le blocage disparaît définitivement dès que la vérification d'identité GitLab est faite : pousser
+alors un nouveau commit sur la branche pour obtenir une pipeline complète (voir ci-dessus).
 
 ### La CI signale « These files need rewritemeta »
 

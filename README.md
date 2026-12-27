@@ -56,9 +56,9 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   Préparation de la publication F-Droid : licence GPL-3.0-or-later (`LICENSE`),
   métadonnées `fastlane/metadata/android/fr-FR/` et `en-US/`, modèle de métadonnées fdroiddata
   (`fdroid/`). Demande d'inclusion déposée le 27 décembre 2026 sur `fdroid/fdroiddata`
-  (merge request !64511, fiche `metadata/fr.speedlimitwidget.yml`) : la CI du fork échoue
-  sans aucun job, GitLab exigeant une vérification d'identité pour les comptes récents ; la
-  relance par un mainteneur a été demandée en commentaire de la merge request.
+  (merge request !64511, fiche `metadata/fr.speedlimitwidget.yml`) : après la vérification
+  d'identité demandée par GitLab aux comptes récents, la CI du fork s'exécute et la demande
+  attend la revue d'un mainteneur.
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus
