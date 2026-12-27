@@ -6,25 +6,27 @@
 # fastlane/metadata/android/ (locales fr-FR et en-US) a la racine du depot source.
 # Chaque version doit etre marquee par un tag v<versionName> (ex. v0.9.0) :
 #   .\deployer-fdroid.ps1 -Tag -Push
+# Mise a jour automatique : chaque nouveau tag v<versionName> du depot source
+# declenche la detection et la compilation d une nouvelle version
+# (UpdateCheckMode: Tags et AutoUpdateMode: Version).
+# L ordre des cles ci-dessous est celui produit par fdroid rewritemeta, verifie
+# par la CI de la merge request : ne pas les reordonner.
 
 Categories:
   - Navigation
 License: GPL-3.0-or-later
 AuthorName: Fabien Pras
 AuthorEmail: athenys.astro@gmail.com
-Name: SpeedLimitWidget
 WebSite: https://github.com/prasfabien-sudo/SpeedLimitWidget
 SourceCode: https://github.com/prasfabien-sudo/SpeedLimitWidget
 IssueTracker: https://github.com/prasfabien-sudo/SpeedLimitWidget/issues
 Donate: https://paypal.me/fabienpras
 
+Name: SpeedLimitWidget
 AutoName: SpeedLimitWidget
 
 RepoType: git
 Repo: https://github.com/prasfabien-sudo/SpeedLimitWidget.git
-# Mise a jour automatique : chaque nouveau tag v<versionName> du depot source
-# declenche la detection et la compilation d une nouvelle version.
-UpdateCheckMode: Tags
 
 Builds:
   - versionName: 0.9.0
@@ -35,5 +37,6 @@ Builds:
       - yes
 
 AutoUpdateMode: Version
+UpdateCheckMode: Tags
 CurrentVersion: 0.9.0
 CurrentVersionCode: 19

@@ -54,8 +54,11 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   Toutes les références à une application de navigation tierce ont été retirées : plus
   aucun lien ni requête de paquet vers une autre application.
   Préparation de la publication F-Droid : licence GPL-3.0-or-later (`LICENSE`),
-  métadonnées `fastlane/metadata/android/fr-FR/` et modèle de métadonnées fdroiddata
-  (`fdroid/`).
+  métadonnées `fastlane/metadata/android/fr-FR/` et `en-US/`, modèle de métadonnées fdroiddata
+  (`fdroid/`). Demande d'inclusion déposée le 27 décembre 2026 sur `fdroid/fdroiddata`
+  (merge request !64511, fiche `metadata/fr.speedlimitwidget.yml`) : la CI du fork échoue
+  sans aucun job, GitLab exigeant une vérification d'identité pour les comptes récents ; la
+  relance par un mainteneur a été demandée en commentaire de la merge request.
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus

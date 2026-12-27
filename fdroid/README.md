@@ -133,6 +133,34 @@ mainteneur de lancer la CI. Texte à poster :
 > request template. Could a maintainer please trigger the CI for this merge request?
 > Thanks.
 
+### La merge request reste au statut « failed »
+
+Tant qu'un mainteneur n'a pas relancé la CI, la merge request garde une croix rouge : c'est le pipeline
+vide du fork (voir ci-dessus) qui échoue instantanément, pas un défaut de la fiche. La demande n'a
+aucun conflit (`has_conflicts: false`, `blocking_discussions_resolved: true`) : seule la CI manque.
+Pour vérifier qu'aucun job n'a été créé :
+`https://gitlab.com/api/v4/projects/<id du fork>/pipelines/<id du pipeline>/jobs` renvoie `[]`.
+Le commentaire de demande de relance ci-dessus suffit à ce stade : la balle est dans le camp des
+mainteneurs. Un second commentaire courtois, une fois la forme de la fiche vérifiée (voir ci-dessous),
+et une demande sur le salon Matrix `#fdroid:f-droid.org` ou IRC `#fdroid` accélèrent la relance.
+
+### La CI signale « These files need rewritemeta »
+
+Le job `fdroid rewritemeta` réécrit la fiche et échoue si le résultat diffère du fichier versionné :
+l'ordre des clés et les lignes vides sont imposés. Ordre attendu, à respecter dans
+`fdroid/metadata/fr.speedlimitwidget.yml` comme dans la copie du fork :
+
+1. `Categories`, `License`, `AuthorName`, `AuthorEmail`, `WebSite`, `SourceCode`, `IssueTracker`,
+   `Donate` ;
+2. ligne vide, puis `Name` et `AutoName` ;
+3. ligne vide, puis `RepoType` et `Repo` ;
+4. ligne vide, puis `Builds` ;
+5. ligne vide, puis `AutoUpdateMode`, `UpdateCheckMode`, `CurrentVersion`, `CurrentVersionCode`.
+
+Aucune ligne de commentaire ne doit être copiée dans `fdroiddata` (le script les retire). Après
+correction de la copie du fork, committer et pousser la branche `add-fr.speedlimitwidget` pour que la
+merge request soit à jour.
+
 ### La description de la merge request contient des artefacts `\n`
 
 Recoller le contenu de `dist/fdroid/MR_DESCRIPTION.md` avec le bouton **Edit** de la
