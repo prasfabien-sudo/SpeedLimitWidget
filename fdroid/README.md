@@ -28,8 +28,10 @@ fiche prête pour `fdroiddata` (`fr.speedlimitwidget.yml`), `MR_DESCRIPTION.md`,
 - `fastlane/metadata/android/fr-FR/` **et** `en-US/` : titre, résumé court (80 caractères au
   maximum, sans point final), description complète, note de version par `versionCode`
   (`changelogs/19.txt`, 500 caractères au maximum). Le modèle de merge request F-Droid exige
-  la locale `en-US`. Les captures (`images/phoneScreenshots/1.png`, `2.png`…) sont
-  recommandées.
+  la locale `en-US`. Deux captures d'écran sont fournies dans `fr-FR/images/phoneScreenshots/`
+  et `en-US/images/phoneScreenshots/` (`1.png` écran principal avec la bulle flottante,
+  `2.png` bas de l'écran : tuiles OSM, À propos, Diagnostic) ; F-Droid les lit au commit
+  épinglé dans la fiche.
 - Un tag par version (`v0.9.0` pour `versionName = "0.9.0"`), poussé sur GitHub.
 - `fdroid/metadata/fr.speedlimitwidget.yml` : métadonnées à copier dans le dépôt `fdroiddata`
   (catégorie `Navigation`, licence, auteur, adresse de contact, lien de don, dépôt source,
@@ -216,8 +218,9 @@ merge request, en collant du texte brut (sans échappement). Vérifier aussi le 
 
 ## Après la première publication
 
-- Ajouter les captures d'écran (PNG, deux au minimum : écran principal et bulle flottante)
-  dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (et `en-US` si elles sont
-  traduites) en les nommant `1.png`, `2.png`, `3.png` dans l'ordre d'affichage.
+- Les captures d'écran sont déjà en place (`fastlane/metadata/android/fr-FR/images/phoneScreenshots/`
+  et `en-US/images/phoneScreenshots/`, `1.png` et `2.png`, 1080x2400) : les remplacer ou en
+  ajouter (`3.png`…) lors d'une version ultérieure, puis ré-épinguer le commit dans la fiche.
+  Elles sont publiées telles quelles : ne rien y laisser de personnel (position, adresse).
 - Renseigner l'adresse de contact et le lien de don dans la fiche F-Droid (déjà fournis par
   le modèle : `AuthorEmail`, `Donate`).

@@ -61,6 +61,9 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   attend la revue d'un mainteneur. Le scanner F-Droid a signalé l'absence de fichier de
   verrouillage pour le `package.json` du pipeline (`dependency file without lock`) :
   `pipeline/package-lock.json` a été ajouté et le commit épinglé dans la fiche mis à jour.
+  Deux captures d'écran (écran principal avec la bulle flottante, bas de l'écran avec les
+  tuiles OSM, la section À propos et le Diagnostic) sont fournies dans
+  `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` et `en-US/images/phoneScreenshots/`.
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus
