@@ -29,7 +29,7 @@ UpdateCheckMode: Tags
 Builds:
   - versionName: 0.9.0
     versionCode: 19
-    commit: 65eec0a3b85d6d54e86c85b43ed830efea69cb6a
+    commit: e6880efadc4ccd2e06ac6187dfffcb00cb640c08
     subdir: app
     gradle:
       - yes
