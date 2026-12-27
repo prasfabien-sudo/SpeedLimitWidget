@@ -5,6 +5,11 @@ test : l application telecharge directement les tuiles autour de la position via
 et n importe plus d archive). Node.js 22 ou plus, aucune dependance npm. Les donnees
 proviennent d OpenStreetMap (licence ODbL).
 
+Le fichier `package-lock.json` est present alors qu il n y a aucune dependance : le scanner
+de F-Droid refuse un `package.json` sans fichier de verrouillage (erreur « dependency file
+without lock »). Il est engendre par `npm install --package-lock-only` et doit etre commite
+avec `package.json`.
+
 ## Format produit
 
 - `tile_<x>_<y>.json` : grille de 0,05 degre (`x = floor(lon / 0,05)`, `y = floor(lat / 0,05)`),
