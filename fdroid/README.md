@@ -178,6 +178,21 @@ Aucune ligne de commentaire ne doit être copiée dans `fdroiddata` (le script l
 correction de la copie du fork, committer et pousser la branche `add-fr.speedlimitwidget` pour que la
 merge request soit à jour.
 
+### La CI signale « Found dependency file without lock »
+
+Le scanner de F-Droid exige un fichier de verrouillage à côté de chaque manifeste de
+dépendances (`package.json` → `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` ou
+`bun.lock`). Sans lui, le job `fdroid build` s'arrête sur « Found dependency file without
+lock at pipeline/package.json » puis « Could not build app fr.speedlimitwidget: Can't build
+due to 1 error while scanning ». Le pipeline de tuiles n'ayant aucune dépendance npm,
+`npm install --package-lock-only` exécuté dans `pipeline/` produit un verrou minimal à
+committer avec `package.json`.
+
+Toute correction de ce type ajoute un commit : mettre à jour `commit:` dans
+`metadata/fr.speedlimitwidget.yml` (dans le dépôt source et dans le fork), pousser la branche
+`add-fr.speedlimitwidget` pour relancer la CI, puis éditer la ligne `Commit:` de la
+description de la merge request.
+
 ### La description de la merge request contient des artefacts `\n`
 
 Recoller le contenu de `dist/fdroid/MR_DESCRIPTION.md` avec le bouton **Edit** de la

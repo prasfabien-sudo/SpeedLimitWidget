@@ -31,7 +31,7 @@ Repo: https://github.com/prasfabien-sudo/SpeedLimitWidget.git
 Builds:
   - versionName: 0.9.0
     versionCode: 19
-    commit: e6880efadc4ccd2e06ac6187dfffcb00cb640c08
+    commit: b00d36313f43e00758d6a91a00fb453aea496461
     subdir: app
     gradle:
       - yes

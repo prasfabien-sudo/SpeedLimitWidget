@@ -58,7 +58,9 @@ Projet indépendant, sans lien avec les projets Athenys ou Dobson Push-To.
   (`fdroid/`). Demande d'inclusion déposée le 27 décembre 2026 sur `fdroid/fdroiddata`
   (merge request !64511, fiche `metadata/fr.speedlimitwidget.yml`) : après la vérification
   d'identité demandée par GitLab aux comptes récents, la CI du fork s'exécute et la demande
-  attend la revue d'un mainteneur.
+  attend la revue d'un mainteneur. Le scanner F-Droid a signalé l'absence de fichier de
+  verrouillage pour le `package.json` du pipeline (`dependency file without lock`) :
+  `pipeline/package-lock.json` a été ajouté et le commit épinglé dans la fiche mis à jour.
 - M5 : tests, simulation sur émulateur, finitions.
 
 ## Principes retenus
