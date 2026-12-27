@@ -13,7 +13,7 @@ demande (PowerShell 5.1, aucun outil externe requis) :
 | `.\deployer-fdroid.ps1 -Diagnose` | État lecture seule (git, version, fichiers, outils) |
 | `.\deployer-fdroid.ps1 -Check` | Contrôles seuls, aucune écriture |
 | `.\deployer-fdroid.ps1` | Contrôles, mise à jour du YAML (version, `versionCode`, commit) et génération de `dist/fdroid/` |
-| `.\deployer-fdroid.ps1 -Tag -Push` | Crée le tag `v<versionName>` et le pousse ; passe `UpdateCheckMode` à `Tags` |
+| `.\deployer-fdroid.ps1 -Tag -Push` | Crée le tag `v<versionName>` et le pousse ; passe `UpdateCheckMode` à `Tags` et `AutoUpdateMode` à `Version` |
 | `.\deployer-fdroid.ps1 -BuildRelease` | Ajoute `gradlew assembleRelease` avant les contrôles |
 | `.\deployer-fdroid.ps1 -FdroidDataPath <clone> -Submit [-Push]` | Copie la fiche dans un clone local de `fdroiddata` (ou du fork), crée la branche `add-fr.speedlimitwidget`, commite et pousse |
 
@@ -25,33 +25,95 @@ fiche prête pour `fdroiddata` (`fr.speedlimitwidget.yml`), `MR_DESCRIPTION.md`,
 
 - `LICENSE` : GNU GPL v3 ou ultérieure (licence du code, déclarée dans le dépôt fdroiddata
   par `License: GPL-3.0-or-later`).
-- `fastlane/metadata/android/fr-FR/` : titre, résumé court (80 caractères au maximum),
-  description complète, notes de version par `versionCode` (`changelogs/19.txt`) et captures
-  d'écran (`images/phoneScreenshots/`).
-- `fdroid/metadata/fr.speedlimitwidget.yml` : métadonnées à copier dans le dépôt
-  `fdroiddata` (catégorie, licence, auteur, adresse de contact, lien de don, dépôt source,
-  bloc `Builds`).
+- `fastlane/metadata/android/fr-FR/` **et** `en-US/` : titre, résumé court (80 caractères au
+  maximum, sans point final), description complète, note de version par `versionCode`
+  (`changelogs/19.txt`, 500 caractères au maximum). Le modèle de merge request F-Droid exige
+  la locale `en-US`. Les captures (`images/phoneScreenshots/1.png`, `2.png`…) sont
+  recommandées.
+- Un tag par version (`v0.9.0` pour `versionName = "0.9.0"`), poussé sur GitHub.
+- `fdroid/metadata/fr.speedlimitwidget.yml` : métadonnées à copier dans le dépôt `fdroiddata`
+  (catégorie `Navigation`, licence, auteur, adresse de contact, lien de don, dépôt source,
+  bloc `Builds`, mise à jour automatique par tags).
 
-## Procédure manuelle
+## Procédure détaillée (merge request)
 
-1. Publier le commit de la version à proposer sur GitHub
-   (`https://github.com/prasfabien-sudo/SpeedLimitWidget`), puis récupérer son empreinte :
-   `git rev-parse HEAD`.
-2. Créer le tag de version si souhaité (`git tag v0.9.0` puis `git push origin v0.9.0`) et
-   adapter `UpdateCheckMode` dans le modèle.
-3. Remplir `commit:` dans `fdroid/metadata/fr.speedlimitwidget.yml` avec cette empreinte et
-   vérifier `CurrentVersion` / `CurrentVersionCode`.
-4. Forcer le dépôt `fdroiddata` (GitLab), créer `metadata/fr.speedlimitwidget.yml` à partir
-   du modèle et ouvrir une *merge request*.
-   Variante : ouvrir d'abord une demande d'ajout (RFP) via le formulaire d'issue
-   « App inclusion request » du projet `fdroiddata`
-   (`https://gitlab.com/fdroid/fdroiddata/-/issues/new?issuable_template=App_Inclusion_Request`).
-5. Vérifier localement les métadonnées : `./fdroid lint fr.speedlimitwidget` (nécessite le
-   dépôt `fdroiddata` cloné et l'environnement `fdroidserver`). Sans ces outils, la CI de la
-   merge request exécute elle-même `fdroid lint` et la vérification de build.
-6. Attendre la revue : un mainteneur F-Droid compile et signe l'APK ; les versions suivantes
-   sont publiées à chaque incrément de `versionCode` (ou automatiquement quand
-   `UpdateCheckMode` est actif).
+### 1. Préparer la version dans le dépôt source
+
+1. Incrémenter `versionCode` et `versionName` dans `app/build.gradle.kts`.
+2. Écrire la note de version `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt`
+   et son équivalent `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+   (500 caractères au maximum chacune).
+3. Committer et pousser : `git push origin main`.
+4. Créer et pousser le tag : `.\deployer-fdroid.ps1 -Tag -Push` (ou `git tag v0.9.0` puis
+   `git push origin v0.9.0`).
+5. Mettre à jour la fiche : `.\deployer-fdroid.ps1` (contrôles, `commit` et version dans le
+   YAML, génération de `dist/fdroid/`).
+
+### 2. Créer le compte GitLab et forker
+
+1. Compte : <https://gitlab.com/users/sign_up>.
+2. Ouvrir <https://gitlab.com/fdroid/fdroiddata>, bouton **Fork**, choisir son espace
+   personnel, visibilité **Public**, puis **Fork project**.
+   Le fork est ensuite à l'adresse `https://gitlab.com/<votre_compte>/fdroiddata`.
+
+### 3. Ajouter `metadata/fr.speedlimitwidget.yml` (deux méthodes)
+
+**Méthode A, dans le navigateur (aucune ligne de commande)**
+
+1. Ouvrir le fork.
+2. Menu **Code > Branches > New branch** : nom `add-fr.speedlimitwidget`, créer depuis
+   `master`.
+3. Ouvrir le dossier `metadata`, cliquer sur **+** puis **New file**.
+4. Nom du fichier : `fr.speedlimitwidget.yml`.
+5. Coller le contenu de `dist/fdroid/fr.speedlimitwidget.yml`.
+6. Message de commit `New app: fr.speedlimitwidget`, choisir la branche
+   `add-fr.speedlimitwidget`, puis **Commit changes**.
+7. Attendre la CI du fork : menu **Build > Pipelines** (elle exécute `fdroid lint`).
+
+**Méthode B, avec le script**
+
+1. Cloner le fork :
+   `git clone https://gitlab.com/<votre_compte>/fdroiddata.git C:\Loisirs\fdroiddata`
+2. Lancer : `.\deployer-fdroid.ps1 -FdroidDataPath C:\Loisirs\fdroiddata -Submit -Push`
+3. Si Git demande un mot de passe : créer un jeton dans GitLab (**avatar > Preferences >
+   Access tokens > Add new token**, scope `write_repository`) et l'utiliser comme mot de
+   passe (utilisateur = nom GitLab).
+
+### 4. Ouvrir la merge request
+
+1. Ouvrir <https://gitlab.com/fdroid/fdroiddata/-/merge_requests/new>.
+2. Source : **Change source branch** → votre fork, branche `add-fr.speedlimitwidget`.
+   Cible : `fdroid/fdroiddata`, branche `master`.
+3. Titre : `New app: SpeedLimitWidget`.
+4. Description : choisir le modèle **Default** de `fdroiddata`, cocher les cases et
+   reprendre le contenu de `dist/fdroid/MR_DESCRIPTION.md` dans la section
+   « Abstract for new app inclusion ».
+5. Cliquer **Create merge request**.
+
+### 5. Suivre la demande
+
+- La CI de la merge request exécute `fdroid lint` et la vérification de build ; corriger les
+  erreurs en modifiant le fichier dans le fork (la merge request se met à jour).
+- Répondre aux questions des mainteneurs dans la merge request (les réponses arrivent par
+  e-mail).
+- À la fusion, le serveur de build F-Droid compile et **signe** l'APK ; l'application
+  apparaît dans le dépôt principal sous 24 à 48 h environ, puis sur le site f-droid.org.
+- Point de politique : la politique d'inclusion demande une application maintenue en public
+  depuis au moins 6 mois ; des exceptions existent (auteur déjà mainteneur d'applications
+  F-Droid, application ayant déjà des utilisateurs…). Si le dépôt est plus récent, le
+  déclarer honnêtement dans la description de la merge request.
+
+### Variante : demande d'inclusion (RFP) sans merge request
+
+Ouvrir une issue dans le dépôt `fdroid/rfp` : <https://gitlab.com/fdroid/rfp/-/issues> en
+remplissant le modèle (nom, identifiant `fr.speedlimitwidget`, dépôt source, commit,
+version, licence, catégorie, résumé). Un contributeur rédige alors la fiche ; c'est plus
+lent.
+
+### Vérification locale de la fiche
+
+`./fdroid lint fr.speedlimitwidget` (nécessite un clone de `fdroiddata` et `fdroidserver`,
+non requis sur Windows : la CI de la merge request effectue ce contrôle).
 
 ## Points de conformité vérifiés
 
@@ -71,7 +133,7 @@ fiche prête pour `fdroiddata` (`fr.speedlimitwidget.yml`), `MR_DESCRIPTION.md`,
 ## Après la première publication
 
 - Ajouter les captures d'écran (PNG, deux au minimum : écran principal et bulle flottante)
-  dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` en les nommant `1.png`,
-  `2.png`, `3.png` dans l'ordre d'affichage.
+  dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (et `en-US` si elles sont
+  traduites) en les nommant `1.png`, `2.png`, `3.png` dans l'ordre d'affichage.
 - Renseigner l'adresse de contact et le lien de don dans la fiche F-Droid (déjà fournis par
   le modèle : `AuthorEmail`, `Donate`).

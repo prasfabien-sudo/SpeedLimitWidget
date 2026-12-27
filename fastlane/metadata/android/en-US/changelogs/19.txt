@@ -1,0 +1,6 @@
+Version 0.9.0
+
+- The app launcher shortcut now shows the floating bubble and starts monitoring directly, without opening settings.
+- The launcher static shortcut opens the settings screen.
+- New "About" section: contact the author, report a bug, suggest an improvement, PayPal donation.
+- No dependency on any third-party app remains.

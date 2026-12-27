@@ -47,6 +47,8 @@ $repoUrl = "https://github.com/$repoSlug"
 $contactEmail = 'athenys.astro@gmail.com'
 $donateUrl = 'https://paypal.me/fabienpras'
 $fdroiddataUrl = 'https://gitlab.com/fdroid/fdroiddata'
+$rfpUrl = 'https://gitlab.com/fdroid/rfp/-/issues'
+$mrUrl = 'https://gitlab.com/fdroid/fdroiddata/-/merge_requests/new'
 
 $script:logLines = New-Object System.Collections.Generic.List[string]
 $script:errorCount = 0
@@ -170,17 +172,37 @@ function Test-Release {
     $changelog = (Get-Text (Join-Path $metaDir ("changelogs\{0}.txt" -f $Version.Code))).Trim()
     if ($changelog.Length -eq 0) {
         Add-Check 'ERREUR' "Note de version absente : fastlane\metadata\android\fr-FR\changelogs\$($Version.Code).txt."
+    } elseif ($changelog.Length -gt 500) {
+        Add-Check 'ERREUR' "Note de version fr-FR trop longue : $($changelog.Length) caracteres (500 au maximum)."
     } elseif ($changelog -notmatch [regex]::Escape($Version.Name)) {
         Add-Check 'ATTENTION' "La note de version $($Version.Code).txt ne mentionne pas la version $($Version.Name)."
     } else {
-        Add-Check 'OK' "Note de version $($Version.Code).txt presente."
+        Add-Check 'OK' "Note de version fr-FR $($Version.Code).txt : $($changelog.Length) caracteres."
+    }
+
+    # Le modele de merge request F-Droid exige la locale en-US.
+    $enDir = Join-Path $projectRoot 'fastlane\metadata\android\en-US'
+    $enTitle = (Get-Text (Join-Path $enDir 'title.txt')).Trim()
+    $enShort = (Get-Text (Join-Path $enDir 'short_description.txt')).Trim()
+    $enFull = (Get-Text (Join-Path $enDir 'full_description.txt')).Trim()
+    $enChangelog = (Get-Text (Join-Path $enDir ("changelogs\{0}.txt" -f $Version.Code))).Trim()
+    if ($enTitle.Length -eq 0 -or $enShort.Length -eq 0 -or $enFull.Length -eq 0 -or $enChangelog.Length -eq 0) {
+        Add-Check 'ERREUR' 'Locale en-US incomplete : title, short_description, full_description et note de version obligatoires.'
+    } elseif ($enShort.Length -gt 80) {
+        Add-Check 'ERREUR' "Resume en-US trop long : $($enShort.Length) caracteres (80 au maximum)."
+    } elseif ($enChangelog.Length -gt 500) {
+        Add-Check 'ERREUR' "Note de version en-US trop longue : $($enChangelog.Length) caracteres (500 au maximum)."
+    } else {
+        Add-Check 'OK' "Locale en-US complete : resume $($enShort.Length) caracteres, note de version $($enChangelog.Length) caracteres."
     }
 
     $scanned = @(
         (Join-Path $projectRoot 'app\src\main\res\values\strings.xml'),
         (Join-Path $metaDir 'title.txt'),
         (Join-Path $metaDir 'short_description.txt'),
-        (Join-Path $metaDir 'full_description.txt')
+        (Join-Path $metaDir 'full_description.txt'),
+        (Join-Path $enDir 'short_description.txt'),
+        (Join-Path $enDir 'full_description.txt')
     )
     $emojiFound = $false
     foreach ($path in $scanned) {
@@ -227,6 +249,11 @@ function Test-Release {
                 Add-Check 'ERREUR' "Metadonnees : $($item.Label) manquant ou incorrect."
             }
         }
+        if ($yaml -match 'UpdateCheckMode:[ \t]*Tags' -and $yaml -match 'AutoUpdateMode:[ \t]*Version') {
+            Add-Check 'OK' 'Mise a jour automatique : UpdateCheckMode Tags et AutoUpdateMode Version.'
+        } else {
+            Add-Check 'ATTENTION' 'Mise a jour automatique attendue par F-Droid : UpdateCheckMode: Tags et AutoUpdateMode: Version.'
+        }
     }
 
     $branch = ((Invoke-Git -Arguments @('rev-parse', '--abbrev-ref', 'HEAD')).Output -join '').Trim()
@@ -248,6 +275,14 @@ function Test-Release {
     } else {
         Add-Check 'OK' "Branche $remoteBranch poussee sur origin."
     }
+
+    $tagName = "v$($Version.Name)"
+    $tagLookup = Invoke-Git -Arguments @('rev-parse', '--verify', '--quiet', "refs/tags/$tagName")
+    if ($tagLookup.ExitCode -eq 0) {
+        Add-Check 'OK' "Tag $tagName present."
+    } else {
+        Add-Check 'ATTENTION' "Tag $tagName absent : F-Droid attend un tag par version (.\deployer-fdroid.ps1 -Tag -Push)."
+    }
 }
 
 function Update-Metadata {
@@ -264,11 +299,8 @@ function Update-Metadata {
     $updated = [regex]::Replace($updated, '(?m)^(CurrentVersion:[ \t]*).*$', "`${1}$($Version.Name)")
     $updated = [regex]::Replace($updated, '(?m)^(CurrentVersionCode:[ \t]*).*$', "`${1}$($Version.Code)")
     if ($Tag) {
-        $updated = [regex]::Replace(
-            $updated,
-            '(?m)^UpdateCheckMode:[ \t]*None[ \t]*$',
-            "UpdateCheckMode: Tags`nUpdateCheckName: $repoSlug"
-        )
+        $updated = [regex]::Replace($updated, '(?m)^UpdateCheckMode:[ \t]*.*$', 'UpdateCheckMode: Tags')
+        $updated = [regex]::Replace($updated, '(?m)^AutoUpdateMode:[ \t]*.*$', 'AutoUpdateMode: Version')
     }
     if ($updated -eq $original) { return $false }
     Set-Text -Path $yamlPath -Text $updated
@@ -292,19 +324,26 @@ function Write-Bundle {
 
     $title = (Get-Text (Join-Path $projectRoot 'fastlane\metadata\android\fr-FR\title.txt')).Trim()
     $mrLines = @(
-        "New app: $appId",
+        "New app: $title",
         '',
         "- Name: $title",
+        "- Application ID: $appId",
         "- Repository: $repoUrl",
         "- Commit: $Commit",
+        "- Tag: v$($Version.Name)",
         "- Version: $($Version.Name) (versionCode $($Version.Code))",
         "- License: GPL-3.0-or-later",
         "- Categories: Navigation",
         "- Donate: $donateUrl",
         '',
+        'SpeedLimitWidget alerts when the speed exceeds the legal limit and shows a floating',
+        'speed gauge bubble over other applications. Limits come from OpenStreetMap (ODbL)',
+        'and are stored in offline tiles. No account, no ads, no tracker, no proprietary',
+        'dependency, no dependency on any other installed app. I am the author of the app.',
+        'The user interface is in French only; metadata is provided in fr-FR and en-US.',
+        '',
         "The metadata file is metadata/$appId.yml. Title, descriptions, changelog and",
-        'screenshots are read from fastlane/ in the source repository. The app has no',
-        'proprietary dependency, no tracker and no dependency on any other installed app.'
+        'screenshots are read from fastlane/ in the source repository.'
     )
     Set-Text -Path (Join-Path $bundleDir 'MR_DESCRIPTION.md') -Text (($mrLines -join "`n") + "`n")
 
@@ -314,19 +353,25 @@ function Write-Bundle {
     }
 
     $procedureLines = @(
-        "Demande de publication F-Droid pour $appId ($($Version.Name), versionCode $($Version.Code))",
+        "Demande de publication F-Droid pour $title ($appId, $($Version.Name), versionCode $($Version.Code))",
         '',
         "Commit epingle : $Commit",
+        "Tag de version  : v$($Version.Name)",
         '',
-        "1. Depot source public et pousse : $repoUrl (branche main)",
-        "2. Fork de $fdroiddataUrl puis clone local :",
-        '     git clone https://gitlab.com/<votre_compte>/fdroiddata.git',
-        '3. Copie de la fiche et commit dans le clone :',
-        '     .\deployer-fdroid.ps1 -FdroidDataPath <chemin_du_clone> -Submit -Push',
-        '4. Merge request depuis votre fork vers fdroid/fdroiddata (branche master),',
-        "   ou demande d'inclusion : $fdroiddataUrl/-/issues/new?issuable_template=App_Inclusion_Request",
-        '5. La CI de fdroiddata execute fdroid lint et le build de verification ;',
-        "   l'APK est ensuite compile et signe par le serveur de build F-Droid.",
+        '1. Compte GitLab : https://gitlab.com/users/sign_up',
+        '2. Fork de ' + $fdroiddataUrl + ' (namespace personnel, visibilite publique)',
+        "3. Branche dediee dans le fork : add-$appId",
+        "4. Ajouter metadata/$appId.yml (contenu du fichier $appId.yml de ce dossier)",
+        '   - navigateur : Code > Branches > New branch, puis metadata > + > New file',
+        '   - script : .\deployer-fdroid.ps1 -FdroidDataPath <clone> -Submit -Push',
+        '     (mot de passe GitLab = jeton personnel, scope write_repository)',
+        '5. Verifier la CI du fork : Build > Pipelines (fdroid lint)',
+        '6. Merge request : ' + $mrUrl,
+        "   source = fork + branche add-$appId, cible = fdroid/fdroiddata, branche master",
+        "   titre = New app: $title, description = contenu de MR_DESCRIPTION.md",
+        '   choisir le modele de description fdroiddata et cocher les cases',
+        '7. Variante sans merge request (RFP) : ' + $rfpUrl,
+        "8. Apres fusion : compilation et signature par F-Droid (24 a 48 h environ)",
         '',
         "Fichiers de cette demande : $appId.yml, MR_DESCRIPTION.md, changelog.txt"
     )
@@ -507,12 +552,15 @@ try {
         Invoke-Submit -ClonePath $FdroidDataPath -VersionName $version.Name -Commit $sha
     } else {
         Write-Log ''
-        Write-Log 'Pour demander la publication :'
-        Write-Log "  1. Pousser le depot source : git push origin main ($repoUrl)"
-        Write-Log "  2. Cloner votre fork de $fdroiddataUrl"
-        Write-Log '  3. Relancer ce script avec : .\deployer-fdroid.ps1 -FdroidDataPath <clone> -Submit -Push'
-        Write-Log '  4. Ouvrir la merge request depuis votre fork vers fdroid/fdroiddata (branche master)'
-        Write-Log "     ou ouvrir une demande : $fdroiddataUrl/-/issues/new?issuable_template=App_Inclusion_Request"
+        Write-Log 'Pour demander la publication (procedure detaillee : fdroid/README.md) :'
+        Write-Log "  1. Pousser le depot source et le tag : git push origin main --follow-tags ($repoUrl)"
+        Write-Log "  2. Creer un compte GitLab puis forker $fdroiddataUrl"
+        Write-Log '  3. Cloner votre fork : git clone https://gitlab.com/<votre_compte>/fdroiddata.git'
+        Write-Log '  4. Relancer ce script : .\deployer-fdroid.ps1 -FdroidDataPath <clone> -Submit -Push'
+        Write-Log '     (ou ajouter le fichier directement dans le navigateur : metadata/fr.speedlimitwidget.yml)'
+        Write-Log "  5. Ouvrir la merge request : $mrUrl"
+        Write-Log '     titre New app: SpeedLimitWidget, modele de description fdroiddata coche'
+        Write-Log "  6. Variante sans merge request (RFP) : $rfpUrl"
     }
     Save-Log
     exit 0

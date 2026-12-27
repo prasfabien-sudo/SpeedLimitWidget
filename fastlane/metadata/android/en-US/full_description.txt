@@ -1,0 +1,19 @@
+SpeedLimitWidget alerts you when you drive above the legal speed limit and shows your current speed in a floating bubble drawn over other applications.
+
+A sound alert, a vibration or both (your choice) is triggered as soon as the speed exceeds the limit, with a configurable tolerance (0, 1, 2, 5 km/h) and a configurable reminder interval while the excess continues. A test button plays the chosen alert immediately so you can check it is noticeable on your device.
+
+The floating bubble is a compact circular gauge showing the speed, the km/h unit and the current limit. It can be dragged anywhere on screen, remembers its position, refreshes continuously and recreates itself if the system removes its window. The state is shown by the gauge colours: green when the speed is legal, red when over the limit, orange when the limit is unknown, grey while stopped. Tapping the bubble opens the settings screen.
+
+The application launcher shortcut shows the bubble directly and starts monitoring, without going through the settings screen.
+
+Speed limits come from OpenStreetMap (ODbL licence, attribution shown in the application) and are downloaded per area around your position, then kept locally: they remain usable offline. Unknown limits can be completed with the default French legal limits (50, 80 or 130 km/h depending on the road type).
+
+The application works without any account, without advertising, without trackers and without proprietary services. It does not communicate with any other installed application. A diagnostic panel shows the age of the last GPS fix, the number of installed tiles, the area coverage and the bubble state.
+
+Permissions used: precise location (speed measurement), background location (continuous monitoring), notifications (ongoing monitoring notification), draw over other apps (floating bubble), network access (downloading speed limit tiles).
+
+Source code: https://github.com/prasfabien-sudo/SpeedLimitWidget
+
+Developed voluntarily by Fabien Pras. Feedback, bugs and improvement ideas: athenys.astro@gmail.com. A donation through PayPal (https://paypal.me/fabienpras) helps fund development time and test devices.
+
+Code licence: GNU GPL v3 or later.

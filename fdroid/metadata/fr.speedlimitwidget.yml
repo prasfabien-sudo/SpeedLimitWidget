@@ -1,8 +1,11 @@
 # Modele de metadonnees fdroiddata pour SpeedLimitWidget.
 # A copier dans le depot https://gitlab.com/fdroid/fdroiddata sous
-# metadata/fr.speedlimitwidget.yml, puis a completer (commit du build, date).
+# metadata/fr.speedlimitwidget.yml, sur une branche dediee, puis a proposer
+# par merge request (voir fdroid/README.md pour la procedure detaillee).
 # Les descriptions, captures et notes de version sont lues dans
-# fastlane/metadata/android/ a la racine du depot source.
+# fastlane/metadata/android/ (locales fr-FR et en-US) a la racine du depot source.
+# Chaque version doit etre marquee par un tag v<versionName> (ex. v0.9.0) :
+#   .\deployer-fdroid.ps1 -Tag -Push
 
 Categories:
   - Navigation
@@ -19,20 +22,18 @@ AutoName: SpeedLimitWidget
 
 RepoType: git
 Repo: https://github.com/prasfabien-sudo/SpeedLimitWidget.git
-# Mise a jour manuelle tant qu'aucun tag de version n'est publie.
-# Une fois des tags v0.9.0, v0.10.0... crees, remplacer par :
-#   UpdateCheckMode: Tags
-#   UpdateCheckName: prasfabien-sudo/SpeedLimitWidget
-UpdateCheckMode: None
+# Mise a jour automatique : chaque nouveau tag v<versionName> du depot source
+# declenche la detection et la compilation d une nouvelle version.
+UpdateCheckMode: Tags
 
 Builds:
   - versionName: 0.9.0
     versionCode: 19
-    commit: 4655860d44e12521efd0eae686f81769ad142a8f
+    commit: 7e8f57a205b6ed8e92c57678f24d8f72a10081ff
     subdir: app
     gradle:
       - yes
 
-AutoUpdateMode: None
+AutoUpdateMode: Version
 CurrentVersion: 0.9.0
 CurrentVersionCode: 19
