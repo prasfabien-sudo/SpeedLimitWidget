@@ -115,6 +115,30 @@ lent.
 `./fdroid lint fr.speedlimitwidget` (nécessite un clone de `fdroiddata` et `fdroidserver`,
 non requis sur Windows : la CI de la merge request effectue ce contrôle).
 
+## Dépannage
+
+### La pipeline échoue immédiatement, sans aucun job
+
+Page de la pipeline : « Unable to run pipeline — Identity verification is required in
+order to run CI jobs ». GitLab bloque l'exécution de la CI pour les comptes récents non
+vérifiés (anti-abus). Ce n'est pas une erreur de la fiche de métadonnées.
+
+Ne pas ajouter de numéro de téléphone ni de carte bancaire (recommandation du modèle de
+merge request F-Droid) : laisser un commentaire dans la merge request pour demander à un
+mainteneur de lancer la CI. Texte à poster :
+
+> Hello, the CI pipeline in my fork fails immediately with no jobs: "Unable to run
+> pipeline — Identity verification is required in order to run CI jobs" (new GitLab
+> account). I have not added any phone number or credit card, as advised in the merge
+> request template. Could a maintainer please trigger the CI for this merge request?
+> Thanks.
+
+### La description de la merge request contient des artefacts `\n`
+
+Recoller le contenu de `dist/fdroid/MR_DESCRIPTION.md` avec le bouton **Edit** de la
+merge request, en collant du texte brut (sans échappement). Vérifier aussi le titre :
+`New app: SpeedLimitWidget`.
+
 ## Points de conformité vérifiés
 
 - Aucune dépendance propriétaire : ni Google Play Services, ni Firebase, ni bibliothèque
